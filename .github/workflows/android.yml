@@ -31,7 +31,10 @@ jobs:
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKM" --licenses > /dev/null
-          "$SDKM" "platforms;android-37" "build-tools;37.0.0"
+          echo "Available platform and build-tools packages:"
+          "$SDKM" --list 2>/dev/null | grep -E '^ *(platforms;android-3[6-9]|build-tools;3[6-9])' | sort -u || true
+          # AGP downloads any missing platform itself once licenses are accepted.
+          "$SDKM" "build-tools;37.0.0" || echo "build-tools 37.0.0 not listed; AGP will pick its default"
 
       # The repo has no Gradle wrapper; pin the version the README names.
       - uses: gradle/actions/setup-gradle@v4
