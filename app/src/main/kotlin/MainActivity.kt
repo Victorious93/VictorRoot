@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -63,15 +65,13 @@ private fun Dashboard(results: Map<Manager, Status>?, refresh: () -> Unit) {
         Text("VictorRoot", style = type.headlineLarge, fontWeight = FontWeight.Bold)
         Column(Modifier.fillMaxWidth().background(Color(0xFF14332F), MaterialTheme.shapes.large)
             .padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("READ ONLY", color = mint, style = type.labelLarge)
-            Text("Root access unverified", style = type.titleLarge)
-            Text("This scan checks package names only. It never requests superuser access.")
-            OutlinedButton(onClick = refresh, enabled = results != null) {
-                Text(if (results == null) "Scanning…" else "Scan again")
-            }
+            RootPanel()
         }
         Text("Manager apps", style = type.titleLarge)
-        Text("Hidden or renamed apps may be missing. Shizuku can also run through ADB.", color = muted)
+        Text("Scanning checks package names only. Hidden or renamed apps may be missing. Shizuku can also run through ADB.", color = muted)
+        OutlinedButton(onClick = refresh, enabled = results != null) {
+            Text(if (results == null) "Scanning…" else "Scan again")
+        }
         results?.forEach { (manager, status) ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(manager.name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
@@ -87,4 +87,28 @@ private fun Dashboard(results: Map<Manager, Status>?, refresh: () -> Unit) {
         Text("${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
         Text("Security patch  ${Build.VERSION.SECURITY_PATCH}\nKernel  ${System.getProperty("os.version", "Unknown")}\nABI  ${Build.SUPPORTED_ABIS.joinToString()}", color = muted)
     }
+}
+
+@Composable
+private fun RootPanel() {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<CheckResult?>(null) }
+    Text("SUPERUSER CHECK", color = mint, style = MaterialTheme.typography.labelLarge)
+    Text(if (busy) "Waiting for su…" else result?.title ?: "Root access unverified",
+        style = MaterialTheme.typography.titleLarge)
+    Text("Runs only id -u through su. Your manager may prompt or remember access. Choose a one-time grant if available.")
+    Button(enabled = !busy, onClick = {
+        if (!busy) {
+            busy = true
+            result = null
+            scope.launch {
+                try {
+                    result = runInterruptible(Dispatchers.IO) { checkRoot() }
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }) { Text(if (busy) "Checking…" else "Check root access") }
 }
