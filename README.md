@@ -24,3 +24,5 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 Android 8.0 or newer is required. On an unrooted device, confirm that the dashboard opens without a superuser prompt. Try a device with a known manager, then switch back to VictorRoot and check that the version refreshes. Root access should stay unverified in both cases.
 
 The next milestone is an explicit, user-initiated verification step with separate denied, unavailable and timeout outcomes.
+
+Architecture, decisions and progress are tracked in [docs/GUIDE.md](docs/GUIDE.md).
