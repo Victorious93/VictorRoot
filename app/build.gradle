@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+android {
+    namespace 'com.victorious.victorroot'
+    compileSdk { version = release(37) }
+    defaultConfig {
+        applicationId 'com.victorious.victorroot'
+        minSdk 26
+        targetSdk 37
+        versionCode 1
+        versionName '0.1.0'
+    }
+    buildFeatures { compose true }
+}
+dependencies {
+    implementation platform('androidx.compose:compose-bom:2026.09.00')
+    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'androidx.compose.material3:material3:1.4.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.1'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.1'
+}
+dependencies {
+    constraints {
+        implementation 'androidx.annotation:annotation-jvm:1.10.0'
+        implementation 'androidx.collection:collection-jvm:1.5.0'
+        implementation 'androidx.core:core-ktx:1.19.1'
+        implementation 'androidx.lifecycle:lifecycle-common-jvm:2.11.0'
+        implementation 'androidx.lifecycle:lifecycle-runtime-android:2.11.0'
+        implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.11.0'
+        implementation 'androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.0'
+        implementation 'androidx.tracing:tracing:1.2.0'
+        implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
+
+        implementation 'androidx.savedstate:savedstate-android:1.5.0'
+        implementation 'androidx.savedstate:savedstate-ktx:1.5.0'
+    }
+}
+tasks.withType(Test).configureEach { useJUnitPlatform() }
