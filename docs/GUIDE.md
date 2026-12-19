@@ -30,6 +30,7 @@ An offline Android dashboard for rooted and root-curious devices. It reports whi
 | 2026-12-19 | CI workflow and this guide | In PR, waiting on CI |
 
 Nothing has been run on a real device yet.
+
 ## Next milestone
 
 An explicit, user-initiated root verification step, per the README:
