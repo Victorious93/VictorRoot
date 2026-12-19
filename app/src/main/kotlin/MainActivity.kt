@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val mint = Color(0xFF79E6C0)
@@ -57,18 +58,31 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Dashboard(results: Map<Manager, Status>?, refresh: () -> Unit) {
     val type = MaterialTheme.typography
+    val scope = rememberCoroutineScope()
+    // null = never checked this session; the check only runs on a tap.
+    var rootCheck by remember { mutableStateOf<RootCheck?>(null) }
+    var checking by remember { mutableStateOf(false) }
     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("VICTORIOUS   /   FRAMEWORK", color = mint, style = type.labelMedium)
         Text("VictorRoot", style = type.headlineLarge, fontWeight = FontWeight.Bold)
         Column(Modifier.fillMaxWidth().background(Color(0xFF14332F), MaterialTheme.shapes.large)
             .padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("READ ONLY", color = mint, style = type.labelLarge)
-            Text("Root access unverified", style = type.titleLarge)
-            Text("This scan checks package names only. It never requests superuser access.")
-            OutlinedButton(onClick = refresh, enabled = results != null) {
-                Text(if (results == null) "Scanning…" else "Scan again")
-            }
+            Text("ROOT ACCESS", color = mint, style = type.labelLarge)
+            Text(rootTitle(rootCheck, checking), style = type.titleLarge)
+            Text(rootDetail(rootCheck, checking))
+            Button(enabled = !checking, onClick = {
+                checking = true
+                scope.launch {
+                    rootCheck = withContext(Dispatchers.IO) { checkRoot(systemLauncher) }
+                    checking = false
+                }
+            }) { Text(if (checking) "Waiting for your root manager…" else "Check root access") }
+        }
+        Text("Package scan", style = type.titleLarge)
+        Text("Checks package names only. It never requests superuser access.", color = muted)
+        OutlinedButton(onClick = refresh, enabled = results != null) {
+            Text(if (results == null) "Scanning…" else "Scan again")
         }
         Text("Manager apps", style = type.titleLarge)
         Text("Hidden or renamed apps may be missing. Shizuku can also run through ADB.", color = muted)
@@ -87,4 +101,25 @@ private fun Dashboard(results: Map<Manager, Status>?, refresh: () -> Unit) {
         Text("${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
         Text("Security patch  ${Build.VERSION.SECURITY_PATCH}\nKernel  ${System.getProperty("os.version", "Unknown")}\nABI  ${Build.SUPPORTED_ABIS.joinToString()}", color = muted)
     }
+}
+
+private fun rootTitle(check: RootCheck?, checking: Boolean) = when {
+    checking -> "Checking…"
+    check == null -> "Root access unverified"
+    check == RootCheck.Granted -> "Root access granted"
+    check == RootCheck.Denied -> "Root access denied"
+    check == RootCheck.Unavailable -> "su not available"
+    check == RootCheck.TimedOut -> "No answer from su"
+    else -> "Check failed"
+}
+
+private fun rootDetail(check: RootCheck?, checking: Boolean) = when {
+    checking -> "Your root manager may show a prompt. VictorRoot waits up to ${ROOT_CHECK_TIMEOUT_MS / 1000} seconds."
+    check == null -> "Tap to ask su once for your user ID. Your root manager may show a prompt. Nothing runs until you tap."
+    check == RootCheck.Granted -> "su reported user ID 0 for this one check. VictorRoot keeps no root session open."
+    check == RootCheck.Denied -> "su ran but refused. Your root manager may have denied VictorRoot or remembered an earlier denial."
+    check == RootCheck.Unavailable -> "Android could not start an su binary for this app. The device may not be rooted, or su is hidden from apps."
+    check == RootCheck.TimedOut -> "su did not answer within ${ROOT_CHECK_TIMEOUT_MS / 1000} seconds, so the check was stopped."
+    check is RootCheck.Failed -> check.reason
+    else -> ""
 }
