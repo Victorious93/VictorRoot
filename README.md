@@ -1,6 +1,6 @@
 # VictorRoot
 
-An offline Android dashboard for the Victorious Framework. This first build inventories manager apps in the current Android profile and displays device, OS, kernel, security patch and ABI details.
+An offline Android dashboard for the Victorious Framework. VictorRoot inventories manager apps in the current Android profile and displays device, OS, kernel, security patch and ABI details.
 
 ## How to read a scan
 
@@ -10,7 +10,11 @@ An offline Android dashboard for the Victorious Framework. This first build inve
 
 VictorRoot checks common IDs for Magisk, KernelSU, KernelSU Next, APatch, SukiSU Nova and Shizuku. Shizuku can run through ADB. Multiple matches are shown independently. The scan runs on resume or when you tap Scan again. Results stay in memory.
 
-The app never executes su, grants permissions, installs modules or modifies boot images. Existing superuser decisions remain with the installed provider.
+## Check root access
+
+Only **Check root access** runs `su -c "/system/bin/id -u"`. A provider may display a prompt or apply a saved policy. Choose a one-time grant when available. VictorRoot closes the child process after the check and stores no grant or history. Provider policies may persist separately.
+
+A successful result requires exit code zero and only UID 0 in the trimmed output. This is evidence for that one command. It cannot authenticate a provider, identify which manager answered, or predict future access. The app does not install modules, manage other apps' grants or modify boot images.
 
 ## Build and test
 
@@ -23,6 +27,6 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Android 8.0 or newer is required. On an unrooted device, confirm that the dashboard opens without a superuser prompt. Try a device with a known manager, then switch back to VictorRoot and check that the version refreshes. Root access should stay unverified in both cases.
 
-The next milestone is an explicit, user-initiated verification step with separate denied, unavailable and timeout outcomes.
+Tap **Check root access** separately to test the provider. The app waits up to 20 seconds for the child process. Unknown errors remain unverified.
 
 Architecture, decisions and progress are tracked in [docs/GUIDE.md](docs/GUIDE.md).

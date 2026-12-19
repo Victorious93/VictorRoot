@@ -6,11 +6,12 @@ Victorious Framework · keep this file current with every PR that changes scope,
 
 An offline Android dashboard for rooted and root-curious devices. It reports which root/privilege manager apps are visible in the current Android profile and basic device facts (model, Android/API level, security patch, kernel, ABIs). It is read-only.
 
-## Architecture (v0.1.0)
+## Architecture (v0.2.0)
 
 | Piece | File | Role |
 |---|---|---|
 | Manager list and scan logic | `app/src/main/kotlin/Inventory.kt` | Known package IDs, `Status` (`Visible`, `Unseen`, `Restricted`), `inventory(lookup)` which isolates `SecurityException` per package |
+| Optional access check | `app/src/main/kotlin/RootCheck.kt` | Single fixed UID probe, bounded output, timed wait and process cleanup |
 | UI | `app/src/main/kotlin/MainActivity.kt` | Single Compose screen; rescans on every resume and on "Scan again"; results kept in memory only |
 | Package visibility | `app/src/main/AndroidManifest.xml` | `<queries>` lists only the known manager IDs (no `QUERY_ALL_PACKAGES`) |
 | Tests | `app/src/test/kotlin/InventoryTest.kt` | JUnit 5: hidden packages stay unknown, denials are isolated, manifest queries only known IDs and declares no permissions |
@@ -26,22 +27,21 @@ An offline Android dashboard for rooted and root-curious devices. It reports whi
 
 | Date | Change | State |
 |---|---|---|
-| 2026-12-19 | First build: manager inventory and device panel (Codex branch `codex/victorroot-dashboard`) | In PR, waiting on CI |
-| 2026-12-19 | CI workflow and this guide | In PR, waiting on CI |
+| 2026-12-19 | First build: manager inventory and device panel (Codex branch `codex/victorroot-dashboard`) | Merged in PR #1 |
+| 2026-12-19 | CI workflow and this guide | Merged in PR #1 |
+| 2026-12-19 | Optional root check and simulated process tests | Device validation pending |
 
-Nothing has been run on a real device yet.
+## Access check behavior
 
-## Next milestone
+Only the dedicated button starts the check. An interruptible worker waits up to 20 seconds for the su client. Leaving the composition cancels the worker. The response is limited to 512 bytes and raw output is never displayed or logged. The last outcome stays in memory on this screen. No access decision is reused.
 
-An explicit, user-initiated root verification step, per the README:
-
-- Runs only when the user taps a button, never on launch or resume.
-- Runs one fixed command (no user-supplied input), with a hard timeout.
-- Reports distinct outcomes: granted, denied, `su` unavailable, timed out, error.
-- Never caches or escalates beyond that single check; no module installs, no boot image changes.
+Missing executable, explicit denial, nonzero UID, timeout and ambiguous failures cannot produce a successful check. Provider-specific messages may be reported as inconclusive. RootCheckTest uses simulated processes without invoking host su.
 
 ## Device test checklist
 
 1. Install the debug APK on an unrooted device; the dashboard opens with no superuser prompt.
 2. On a device with a known manager, check it shows as Visible with a version.
 3. Switch away and back; the scan refreshes.
+4. With su absent, tap Check root access and verify no success is reported.
+5. On a rooted test device, deny the prompt, then use the provider to allow one check. Confirm only a clean UID 0 response shows success.
+6. Leave a prompt unanswered and verify the button recovers. The provider may deny first. Rotating the screen must never start another request.
