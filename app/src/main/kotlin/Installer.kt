@@ -76,20 +76,24 @@ internal fun Installer() {
         }
     }
 
-    val kernel = remember { kernelCheck(System.getProperty("os.version").orEmpty()) }
+    val phoneRelease = remember { System.getProperty("os.version").orEmpty() }
+    val kernel = remember { kernelCheck(phoneRelease) }
+    var moduleVersion by remember { mutableStateOf<String?>(null) }
     val arm64 = remember { "arm64-v8a" in Build.SUPPORTED_ABIS }
     var moduleResult by remember { mutableStateOf("") }
     val modulePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !busy) {
             busy = true
             moduleResult = ""
+            moduleVersion = null
             work = scope.launch {
                 try {
-                    moduleResult = runInterruptible(Dispatchers.IO) {
-                        val release = context.contentResolver.openInputStream(uri)?.use { moduleRelease(it) }
+                    val release = runInterruptible(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { moduleRelease(it) }
                             ?: throw IOException()
-                        if (arm64) compareModule(kernel, release) else "ARM64 device support unconfirmed."
                     }
+                    moduleVersion = release
+                    moduleResult = if (arm64) compareModule(kernel, release) else "ARM64 device support unconfirmed."
                 } catch (e: CancellationException) {
                     moduleResult = "Module check canceled."
                     throw e
@@ -216,6 +220,7 @@ internal fun Installer() {
                 kernel.target?.let { Text("Running kernel target · $it") }
                 OutlinedButton(enabled = !busy, onClick = {
                     moduleResult = ""
+                    moduleVersion = null
                     modulePicker.launch(arrayOf("*/*"))
                 }) { Text("Inspect KernelSU-V module") }
                 if (moduleResult.isNotBlank()) Text(moduleResult)
@@ -247,6 +252,25 @@ internal fun Installer() {
         current?.let { image ->
             Text("Header v${image.version} · ${image.bytes} bytes\nKernel · ${image.kernel} bytes\nRamdisk · ${image.ramdisk} bytes")
             Text(image.assessment(route))
+            if (route == RootMethod.KERNELSU && arm64) {
+                if (image.kernel == 0L) {
+                    Text("No kernel in this image. Inspect the matching boot.img to compare kernel targets.")
+                } else {
+                    var banner by remember(image.digest) { mutableStateOf<String?>(null) }
+                    var scan by remember(image.digest) { mutableStateOf("Reading the image kernel…") }
+                    LaunchedEffect(image.digest) {
+                        try {
+                            banner = runInterruptible(Dispatchers.IO) { inspectKernel(dir, image) }
+                            scan = "No unique kernel release found. Only raw and gzip kernels up to 128 MiB are checked."
+                        } catch (_: IOException) {
+                            scan = "Kernel read or checksum failed. Recheck the original image."
+                        } catch (_: SecurityException) {
+                            scan = "Kernel read denied."
+                        }
+                    }
+                    Text(banner?.let { kernelSummary(phoneRelease, it, moduleVersion) } ?: scan)
+                }
+            }
             val check = checkReference(reference, image.digest)
             OutlinedTextField(
                 value = reference,

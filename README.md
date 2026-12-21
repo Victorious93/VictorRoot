@@ -139,3 +139,9 @@ Install the local APK. Moving from a differently signed CI build requires removi
 Choose KernelSU in Root installer. The running kernel release is compared with the [fork’s build matrix](https://github.com/Victorious93/KernelSU-V/blob/aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15/.github/workflows/build-lkm.yml). Android version alone cannot select a module. If the kernel omits the Android tag or the required 6.18 generation, the result stays unresolved.
 
 **Inspect KernelSU-V module** reads an uncompressed ARM64 kernelsu.ko up to 16 MiB. It compares the ELF module's vermagic with the running phone, independently of any saved boot image. A shared target cannot establish provenance, signatures, symbol compatibility or bootability. The check never loads or saves the module. Installation remains pending.
+
+### Compare the staged boot kernel
+
+With KernelSU selected on ARM64, inspect or recheck a boot image. VictorRoot scans only its kernel section for a Linux release banner and checks that section against its saved SHA-256. Raw and gzip scans are limited to 128 MiB of input and expanded data. Missing, conflicting or unreadable banners leave the result unresolved. A kernel-free init_boot image requires a separate matching boot image for this check.
+
+Inspect a module to compare the three build targets. A release difference between the image and the running phone is reported even if their target labels agree. The banner is an identification hint. Verify the complete image digest separately against a trusted reference. No installation or partition writes are performed.
