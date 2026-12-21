@@ -68,6 +68,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
     val type = MaterialTheme.typography
+    var install by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = install) { install = false }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val positions = remember { mutableMapOf<String, Int>() }
@@ -79,6 +81,14 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween) {
             Text("VictorRoot", style = type.headlineSmall, fontWeight = FontWeight.Bold)
             Text("v0.3.0", color = mint, style = type.labelLarge)
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilterChip(selected = !install, onClick = { install = false }, label = { Text("System Center") })
+            FilterChip(selected = install, onClick = { install = true }, label = { Text("Root installer") })
+        }
+        if (install) {
+            Installer()
+            return@Column
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             for (name in listOf("Access", "Health", "Managers", "Modules", "Activity", "Device")) {

@@ -4,7 +4,7 @@ Victorious Framework · keep this file current with every PR that changes scope,
 
 ## What VictorRoot is
 
-An offline Android dashboard for rooted and root-curious devices. It reports which root/privilege manager apps are visible in the current Android profile and basic device facts (model, Android/API level, security patch, kernel, ABIs). It is read-only.
+VictorRoot has two goals. Install and manage one supported root provider from a single app, and retain offline System Center diagnostics. It reports which root/privilege manager apps are visible in the current Android profile and basic device facts (model, Android/API level, security patch, kernel, ABIs). Device operations remain read-only. The installer can save and delete its own private image copies.
 
 ## Architecture
 
@@ -102,3 +102,12 @@ Prioritize the diagnostic workflow inspired by [ObsidianBox Modern](https://gith
 - Compare the reported lock, Verified Boot color and slot against the test device. Each fixed, unprivileged getprop call waits at most one second. Missing properties do not imply a locked bootloader.
 - Compare an old baseline against a current scan. New readings with no previous sample must say Cannot compare. Check that shared summaries omit boot fields and exact battery temperature.
 - Check client and version must run only on request. A known family with a custom version string shows its family and an unavailable numeric version. Never persist this result.
+
+
+## Installer and provider roadmap
+
+1. **Preparation implemented, hardware test pending.** Installer.kt and InstallImage.kt handle a user-selected raw image, validate basic structure and retain a verified private copy. Test on avicii with the exact Project Infinity X release. Check the model, build, kernel, original partition layout and independent recovery copy. A custom ROM can change identity strings.
+2. **Patching engines pending.** Maintain separate versioned adapters for [Magisk-V](https://github.com/Victorious93/Magisk-V), [KernelSU-V](https://github.com/Victorious93/KernelSU-V) and a planned APatch variant. Keep upstream and modified builds separate. Record pinned source, licensing, signing identity, native ABI and compatibility. No engine is bundled yet. Do not guess the partition from the Android version.
+3. **Device-specific checks pending.** Magisk needs the correct ramdisk target. Check KernelSU LKM support and kernel KMI separately from GKI and custom-kernel builds. APatch requires boot.img and compatible kernel features. Retain the original image and verify a distinct patched output offline before any device test.
+4. **Installation pending.** Support documented unlocked-device paths with a separate PC or second-phone host where necessary. Require user-confirmed target, explicit approval and tested recovery. No unattended unlock or flash.
+5. **Superuser pending.** Provider builds must authorize VictorRoot as the manager through supported integration. Bind requests to actual caller identity, default to deny, support one-time and timed permissions, revocation and decision logs. The current UID check does not confer authority over other apps.
