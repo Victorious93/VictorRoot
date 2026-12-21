@@ -29,6 +29,8 @@ internal fun Installer() {
     var stored by remember { mutableStateOf(emptyList<String>()) }
     var current by remember { mutableStateOf<StockImage?>(null) }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    var requireBuild by rememberSaveable { mutableStateOf(false) }
+    var buildResult by remember { mutableStateOf<Pair<String, BuildCheck>?>(null) }
     var reference by remember { mutableStateOf("") }
     var candidate by remember { mutableStateOf<StockImage?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
@@ -40,7 +42,7 @@ internal fun Installer() {
         .sortedByDescending { it.lastModified() }.map { it.name.removePrefix("stock-").removeSuffix(".img") }
     LaunchedEffect(Unit) { stored = withContext(Dispatchers.IO) { refreshList() } }
 
-    fun runTask(restoring: Boolean = false, exporting: Boolean = false, compared: (() -> StockImage?)? = null, task: () -> StockImage?) {
+    fun runTask(ota: (() -> BuildCheck)? = null, restoring: Boolean = false, exporting: Boolean = false, compared: (() -> StockImage?)? = null, task: () -> StockImage?) {
         if (busy) return
         busy = true
         candidate = null
@@ -50,7 +52,10 @@ internal fun Installer() {
         work = scope.launch {
             try {
                 current = runInterruptible(Dispatchers.IO) { task() }
-                if (current?.digest != currentDigest) reference = ""
+                val selected = current
+                if (selected?.digest != currentDigest) reference = ""
+                if (ota != null && selected != null) buildResult = selected.digest to ota()
+                else if (selected?.digest != buildResult?.first) buildResult = null
                 candidate = compared?.invoke()
                 status = if (restoring) "Private copy verified against the included checksum. Confirm the original source separately." else if (exporting) "Export verified by reading back the saved file." else if (current == null) "Private copy deleted." else "Image read and checksum verified."
                 stored = withContext(Dispatchers.IO) { refreshList() }
@@ -208,9 +213,19 @@ internal fun Installer() {
     val rom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val target = if (route == RootMethod.APATCH) "boot" else partition
-            runTask {
+            val phone = PhoneBuild(Build.DEVICE, Build.FINGERPRINT, Build.VERSION.INCREMENTAL)
+            val strict = requireBuild
+            var outcome = BuildCheck.UNKNOWN
+            runTask(ota = { outcome }) {
                 if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
-                context.contentResolver.openInputStream(uri)?.use { OtaImage.extract(dir, it, target) } ?: throw IOException()
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    OtaImage.extract(dir, input, target) { metadata ->
+                        outcome = compareBuild(phone, metadata)
+                        if (strict && outcome != BuildCheck.MATCH) {
+                            throw OtaProblem("Import stopped. " + outcome.summary)
+                        }
+                    }
+                } ?: throw IOException()
             }
         }
     }
@@ -249,6 +264,11 @@ internal fun Installer() {
         }
         Text("An unlocked bootloader is generally required. Unlocking can erase user data. This screen cannot verify the lock state or kernel support.")
         Text("Full ROM package", style = MaterialTheme.typography.titleMedium)
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Checkbox(checked = requireBuild, enabled = !busy, onCheckedChange = { requireBuild = it })
+            Text("Require this phone’s build for the next OTA import")
+        }
+        Text("Checks ZIP metadata before payload.bin. A standalone payload has no ZIP metadata. Matching fields do not prove authenticity or bootability.")
         Text("Select the partition confirmed by your firmware. Extraction reads the OTA locally and may take several minutes. Stay on this screen. Allow space for two image copies.")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (name in listOf("boot", "init_boot")) {
@@ -275,6 +295,9 @@ internal fun Installer() {
         Text("Reads a raw .img up to 512 MiB. Checks header layout and compares SHA-256 after copying. This cannot prove authenticity, build compatibility or absence of earlier patches.")
         if (status.isNotBlank()) Text(status)
         current?.let { image ->
+            buildResult?.takeIf { it.first == image.digest }?.let {
+                Text("Last OTA comparison · " + it.second.summary, style = MaterialTheme.typography.titleMedium)
+            }
             Text("Header v${image.version} · ${image.bytes} bytes\nKernel · ${image.kernel} bytes\nRamdisk · ${image.ramdisk} bytes")
             Text(image.assessment(route))
             if (route == RootMethod.KERNELSU && arm64) {

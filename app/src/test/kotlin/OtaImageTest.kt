@@ -103,4 +103,55 @@ class OtaImageTest {
         }
         assertThrows(IOException::class.java) { OtaImage.extract(dir, payload().inputStream(), "../boot") }
     }
+
+    private val phone = PhoneBuild("avicii", "brand/rom/avicii:16/build/id:user/test-keys", "1234")
+    private val fields = "pre-device=other|avicii\npost-build=other|${phone.fingerprint}\npost-build-incremental=1234\n"
+
+    @Test fun checksExactTargetFields() {
+        fun outcome(s: String) = compareBuild(phone, s.toByteArray())
+        assertEquals(BuildCheck.MATCH, outcome(fields.replace("\n", "\r\n")))
+        assertEquals(BuildCheck.DEVICE, outcome(fields.replace("|avicii", "|avicii2")))
+        assertEquals(BuildCheck.FINGERPRINT, outcome(fields.replace(":16/", ":15/")))
+        assertEquals(BuildCheck.INCREMENTAL, outcome(fields.replace("1234", "01234")))
+        assertEquals(BuildCheck.UNKNOWN, outcome(fields.substringBefore("post-build-incremental")))
+        assertEquals(BuildCheck.UNKNOWN, compareBuild(phone.copy(device = "unknown"), fields.toByteArray()))
+        assertEquals(BuildCheck.INVALID, outcome(fields + "pre-device=avicii"))
+        assertEquals(BuildCheck.INVALID, outcome(fields.replace("other|", "|")))
+        assertEquals(BuildCheck.INVALID, compareBuild(phone, byteArrayOf(0xff.toByte())))
+    }
+
+    private fun rom(metadata: String, late: Boolean = false): ByteArray {
+        val bytes = ByteArrayOutputStream()
+        ZipOutputStream(bytes).use { zip ->
+            fun add(name: String, content: ByteArray) {
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(content)
+                zip.closeEntry()
+            }
+            val path = "META-INF/com/android/metadata"
+            if (!late) add(path, metadata.toByteArray())
+            add("payload.bin", payload())
+            if (late) add(path, metadata.toByteArray())
+        }
+        return bytes.toByteArray()
+    }
+
+    @Test fun buildGateRunsBeforeStaging(@TempDir dir: File) {
+        fun strict(bytes: ByteArray) = OtaImage.extract(dir, bytes.inputStream(), "boot") {
+            if (compareBuild(phone, it) != BuildCheck.MATCH) throw OtaProblem("Not matched")
+        }
+        for (input in listOf(payload(), rom(fields, true), rom(fields.replace("1234", "5678")), rom("x".repeat(65537)))) {
+            assertThrows(OtaProblem::class.java) { strict(input) }
+            assertTrue(dir.listFiles()!!.isEmpty())
+        }
+        assertEquals(12288L, strict(rom(fields)).bytes)
+    }
+
+    @Test fun advisoryCheckStillAllowsOfflineInspection(@TempDir dir: File) {
+        var status: BuildCheck? = null
+        val bytes = rom(fields.replace("1234", "other"))
+        OtaImage.extract(dir, bytes.inputStream(), "boot") { status = compareBuild(phone, it) }
+        assertEquals(BuildCheck.INCREMENTAL, status)
+        assertEquals(1, dir.listFiles()!!.size)
+    }
 }
