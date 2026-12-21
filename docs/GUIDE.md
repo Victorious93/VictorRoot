@@ -10,6 +10,7 @@ An offline Android dashboard for rooted and root-curious devices. It reports whi
 
 | Piece | File | Role |
 |---|---|---|
+| Diagnostics | `app/src/main/kotlin/Diagnostics.kt` | Unprivileged SELinux status and a separately requested module folder snapshot. No privileged scan on resume. |
 | System health | `app/src/main/kotlin/SystemHealth.kt` | Independent Android readings on the scan worker. Unit coverage in `SystemHealthTest.kt`. Device verification pending. |
 | Manager list and scan logic | `app/src/main/kotlin/Inventory.kt` | Known package IDs, `Status` (`Visible`, `Unseen`, `Restricted`), `inventory(lookup)` which isolates `SecurityException` per package |
 | Optional access check | `app/src/main/kotlin/RootCheck.kt` | Single fixed UID probe, bounded output, timed wait and process cleanup |
@@ -34,7 +35,7 @@ An offline Android dashboard for rooted and root-curious devices. It reports whi
 
 ## Access check behavior
 
-Only the dedicated button starts the check. An interruptible worker waits up to 20 seconds for the su client. Leaving the composition cancels the worker. The response is limited to 512 bytes and raw output is never displayed or logged. The last outcome stays in memory on this screen. No access decision is reused.
+Only the dedicated button starts the check. An interruptible worker waits up to 20 seconds for the su client. Leaving the composition cancels the worker. The UID response is limited to 512 bytes and raw output is never displayed or logged. The last outcome stays in memory on this screen. No access decision is reused.
 
 Missing executable, explicit denial, nonzero UID, timeout and ambiguous failures cannot produce a successful check. Provider-specific messages may be reported as inconclusive. RootCheckTest uses simulated processes without invoking host su.
 
@@ -48,6 +49,11 @@ Missing executable, explicit denial, nonzero UID, timeout and ambiguous failures
 6. Leave a prompt unanswered and verify the button recovers. The provider may deny first. Rotating the screen must never start another request.
 
 7. Check battery and available memory against Android settings. Plug in power, tap Scan again and confirm the charging state refreshes without a root prompt. Verify the thermal fallback on Android 8–9 and the storage label on a second device.
+
+8. Compare SELinux with the device report. Confirm a missing executable shows Unavailable.
+9. Deny the module request and check that no empty inventory is claimed. Grant once on a spare device, compare marker files, clear the list, rotate and resume. Neither privileged action should repeat.
+
+The module scan uses a fixed command, a 20-second wait and a 4096-byte output limit. It validates a framed list with restricted folder names. The UID test and module listing are independent observations. Provider identity and loaded state remain unknown. Physical testing is pending.
 
 ## System Center roadmap (planned)
 

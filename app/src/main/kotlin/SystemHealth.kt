@@ -44,6 +44,7 @@ internal fun thermal(status: Int): String? = when (status) {
 }
 
 internal fun systemHealth(context: Context): List<Reading> = listOf(
+    reading("SELinux") { selinuxMode() },
     reading("Battery") {
         val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             ?: return@reading null

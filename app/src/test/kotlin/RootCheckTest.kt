@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class RootCheckTest {
-    private class Stub(output: String, val exit: Int = 0, var running: Boolean = false) : Process() {
+    private class Stub(output: String, val exit: Int = 0, var running: Boolean = false, val expectedSeconds: Long = 20) : Process() {
         val source = ByteArrayInputStream(output.toByteArray())
         val sink = ByteArrayOutputStream()
         var killed = false
@@ -17,7 +17,7 @@ class RootCheckTest {
         override fun getOutputStream() = sink
         override fun waitFor() = error("Unbounded wait")
         override fun waitFor(timeout: Long, unit: TimeUnit): Boolean {
-            assertEquals(20L, unit.toSeconds(timeout))
+            assertEquals(expectedSeconds, unit.toSeconds(timeout))
             return !running
         }
         override fun isAlive() = running
@@ -52,5 +52,38 @@ class RootCheckTest {
         val child = Stub("0", running = true)
         assertEquals(CheckResult.TIMEOUT, checkRoot { child })
         assertTrue(child.killed)
+    }
+
+    @Test fun moduleScanRequiresCompleteSuccessfulOutput() {
+        assertEquals(emptyList<String>(), scanModules { Stub("BEGIN\nEND\n") }?.rows)
+        assertNull(scanModules { Stub("BEGIN\nEND\n", 1) })
+        assertNull(scanModules { Stub("BEGIN\n", running = true) })
+        assertNull(scanModules { throw SecurityException() })
+        assertNull(scanModules { Stub("x".repeat(4097)) })
+    }
+
+    @Test fun recognizesMarkersAndReportsPartialResults() {
+        val modules = parseModules("BEGIN\npresent:a\ndisabled:b\nremoval:c\nSKIP\nEND\n")!!
+        assertEquals(listOf("a · Present", "b · Disable marker", "c · Removal pending"), modules.rows)
+        assertTrue(modules.incomplete)
+        assertTrue(parseModules("BEGIN\nMORE\n")!!.incomplete)
+        assertFalse(parseModules("BEGIN\nEND\n")!!.incomplete)
+    }
+
+    @Test fun rejectsUnexpectedModuleResponses() {
+        for (line in listOf("present:../x", "present:..", "present:a b", "warning", "present:" + "x".repeat(65))) {
+            assertNull(parseModules("BEGIN\n$line\nEND\n"))
+        }
+        assertNull(parseModules("BEGIN\n" + "present:a\n".repeat(33) + "END\n"))
+        assertNull(parseModules("BEGIN\npresent:a\n"))
+    }
+
+    @Test fun onlyRecognizedSelinuxResponsesAreShown() {
+        for (mode in listOf("Enforcing", "Permissive", "Disabled")) {
+            assertEquals(mode, selinuxMode { Stub("$mode\n", expectedSeconds = 2) })
+        }
+        assertNull(selinuxMode { Stub("Enforcing", 1, expectedSeconds = 2) })
+        assertNull(selinuxMode { Stub("unknown", expectedSeconds = 2) })
+        assertNull(selinuxMode { throw IOException() })
     }
 }

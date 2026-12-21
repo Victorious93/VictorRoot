@@ -1,0 +1,91 @@
+package com.victorious.victorroot
+
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+// Only fixed commands. Never evaluate module files or interpolate names into commands.
+internal const val MODULE_SCAN = """
+[ "$(/system/bin/id -u)" = 0 ] || exit 1
+cd /data/adb/modules || exit 1
+[ -r . ] && [ -x . ] || exit 1
+printf 'BEGIN\n'
+count=0
+for dir in ./*; do
+    [ -d "${'$'}dir" ] && [ ! -L "${'$'}dir" ] || continue
+    if [ "${'$'}count" -ge 32 ]; then printf 'MORE\n'; exit 0; fi
+    count=$((count + 1))
+    id=${'$'}{dir#./}
+    case "${'$'}id" in
+        ''|*[!a-zA-Z0-9_.-]*) printf 'SKIP\n'; continue ;;
+    esac
+    if [ "${'$'}{#id}" -gt 64 ] || [ ! -x "${'$'}dir" ]; then printf 'SKIP\n'; continue; fi
+    state=present
+    if [ -f "${'$'}dir/remove" ]; then state=removal
+    elif [ -f "${'$'}dir/disable" ]; then state=disabled
+    fi
+    printf '%s:%s\n' "${'$'}state" "${'$'}id"
+done
+printf 'END\n'
+"""
+
+internal data class ModuleList(val rows: List<String>, val incomplete: Boolean)
+
+internal fun parseModules(output: String): ModuleList? {
+    val lines = output.removeSuffix("\n").split('\n')
+    if (lines.size < 2 || lines.first() != "BEGIN" || lines.last() !in listOf("END", "MORE")) return null
+    val rows = mutableListOf<String>()
+    var incomplete = lines.last() == "MORE"
+    val entry = Regex("(present|disabled|removal):([a-zA-Z0-9_.-]{1,64})")
+    for (line in lines.drop(1).dropLast(1)) {
+        if (line == "SKIP") {
+            incomplete = true
+            continue
+        }
+        val match = entry.matchEntire(line) ?: return null
+        val (state, id) = match.destructured
+        if (id == "." || id == ".." || rows.size >= 32) return null
+        rows += id + when (state) {
+            "disabled" -> " · Disable marker"
+            "removal" -> " · Removal pending"
+            else -> " · Present"
+        }
+    }
+    return ModuleList(rows, incomplete)
+}
+
+private fun probe(timeout: Long, limit: Int, start: () -> Process): String? {
+    val process = try {
+        start()
+    } catch (_: IOException) {
+        return null
+    } catch (_: SecurityException) {
+        return null
+    }
+    try {
+        process.outputStream.close()
+        if (!process.waitFor(timeout, TimeUnit.SECONDS) || process.exitValue() != 0) return null
+        val input = process.inputStream
+        val size = input.available()
+        if (size !in 1..limit) return null
+        val bytes = ByteArray(size)
+        if (input.read(bytes) != size) return null
+        return bytes.decodeToString()
+    } catch (_: IOException) {
+        return null
+    } finally {
+        if (process.isAlive) process.destroyForcibly()
+        listOf(process.inputStream, process.errorStream, process.outputStream).forEach {
+            try { it.close() } catch (_: IOException) { /* already closed */ }
+        }
+    }
+}
+
+internal fun scanModules(start: () -> Process = {
+    ProcessBuilder("su", "-c", MODULE_SCAN).redirectErrorStream(true).start()
+}): ModuleList? = probe(20, 4096, start)?.let(::parseModules)
+
+internal fun selinuxMode(start: () -> Process = {
+    ProcessBuilder("/system/bin/getenforce").redirectErrorStream(true).start()
+}): String? = probe(2, 64, start)?.trim()?.takeIf {
+    it == "Enforcing" || it == "Permissive" || it == "Disabled"
+}

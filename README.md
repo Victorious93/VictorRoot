@@ -12,13 +12,19 @@ VictorRoot checks common IDs for Magisk, KernelSU, KernelSU Next, APatch, SukiSU
 
 ## System health
 
-Each scan refreshes battery level and charging state, system RAM, space on the app’s storage volume and Android’s thermal status (Android 10+). These readings stay in memory. A blocked or missing reading says nothing about device health. Scanning never requests root.
+Each scan checks SELinux with unprivileged `/system/bin/getenforce` and refreshes battery level and charging state, system RAM, space on the app’s storage volume and Android’s thermal status (Android 10+). These readings stay in memory. A blocked or missing reading says nothing about device health. Scanning never requests root.
 
 ## Check root access
 
 Only **Check root access** runs `su -c "/system/bin/id -u"`. A provider may display a prompt or apply a saved policy. Choose a one-time grant when available. VictorRoot closes the child process after the check and stores no grant or history. Provider policies may persist separately.
 
 A successful result requires exit code zero and only UID 0 in the trimmed output. This is evidence for that one command. It cannot authenticate a provider, identify which manager answered, or predict future access. The app does not install modules, manage other apps' grants or modify boot images.
+
+## Inspect module folders
+
+**Scan modules with root** makes a separate, optional superuser request. Choose a one-time grant where supported. The fixed scan checks UID 0, reads up to 32 non-hidden directory entries under `/data/adb/modules` and checks for `disable` and `remove` files. It skips symbolic links and does not run module scripts. The list cannot confirm which manager provided access or which modules loaded. A failed scan leaves access unverified.
+
+Results stay on the current screen until cleared, rescanned or the activity is recreated. Returning to the app never repeats a privileged scan.
 
 ## Build and test
 

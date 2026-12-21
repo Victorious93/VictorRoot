@@ -83,7 +83,7 @@ private fun Dashboard(results: Scan?, refresh: () -> Unit) {
             Text(if (results == null) "Scanning…" else "Scan again")
         }
         Text("Manager apps", style = type.titleLarge)
-        Text("Scanning checks package names only. Hidden or renamed apps may be missing. Shizuku can also run through ADB.", color = muted)
+        Text("Package visibility cannot identify the active root provider. Hidden or renamed apps may be missing. Shizuku can also run through ADB.", color = muted)
         results?.managers?.forEach { (manager, status) ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(manager.name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
@@ -95,6 +95,7 @@ private fun Dashboard(results: Scan?, refresh: () -> Unit) {
             }
             HorizontalDivider(color = Color(0xFF273542))
         }
+        ModulePanel()
         Text("Device", style = type.titleLarge)
         Text("${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
         Text("Security patch  ${Build.VERSION.SECURITY_PATCH}\nKernel  ${System.getProperty("os.version", "Unknown")}\nABI  ${Build.SUPPORTED_ABIS.joinToString()}", color = muted)
@@ -123,4 +124,40 @@ private fun RootPanel() {
             }
         }
     }) { Text(if (busy) "Checking…" else "Check root access") }
+}
+
+@Composable
+private fun ModulePanel() {
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var attempted by remember { mutableStateOf(false) }
+    var snapshot by remember { mutableStateOf<ModuleList?>(null) }
+    Text("Root modules", style = MaterialTheme.typography.titleLarge)
+    Text("Requests root separately to list up to 32 module folders and check disable and removal markers. Your manager may remember access.", color = muted)
+    OutlinedButton(enabled = !busy, onClick = {
+        if (!busy) {
+            busy = true
+            attempted = true
+            snapshot = null
+            scope.launch {
+                try {
+                    snapshot = runInterruptible(Dispatchers.IO) { scanModules() }
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }) { Text(if (busy) "Reading folders…" else "Scan modules with root") }
+    val last = snapshot
+    when {
+        busy -> Text("Waiting for access for up to 20 seconds.")
+        last != null -> {
+            Text("Last scan · ${last.rows.size} listed", color = mint)
+            if (last.incomplete) Text("Partial list. Some entries were skipped or exceeded the limit.")
+            last.rows.forEach { Text(it) }
+            Text("Folder markers do not prove a module loaded. Scan again after changes.", color = muted)
+            TextButton(onClick = { snapshot = null; attempted = false }) { Text("Clear list") }
+        }
+        attempted -> Text("Module access unverified. Permission, timeout or an unavailable folder may prevent a scan.")
+    }
 }
