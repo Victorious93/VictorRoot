@@ -45,3 +45,25 @@ Missing executable, explicit denial, nonzero UID, timeout and ambiguous failures
 4. With su absent, tap Check root access and verify no success is reported.
 5. On a rooted test device, deny the prompt, then use the provider to allow one check. Confirm only a clean UID 0 response shows success.
 6. Leave a prompt unanswered and verify the button recovers. The provider may deny first. Rotating the screen must never start another request.
+
+## System Center roadmap (planned)
+
+Prioritize the diagnostic workflow inspired by [ObsidianBox Modern](https://github.com/canuk40/ObsidianBox-Modern), then the per-app profiles inspired by [RedFox Prism](https://play.google.com/store/apps/details?id=com.redfoxlab.prism). These are design references. The current dashboard stays read-only and offline. A successful UID probe grants no ongoing authority.
+
+### Delivery order
+
+1. **Root and system health.** Finish the device checklist above. Add a permission-aware view of provider capabilities, module inventory, kernel, SELinux, storage, memory, battery and thermal readings. Explain unavailable data. With consent, save a local baseline and compare changes since a known-good boot. Verify denial and missing providers never produce a healthy result by default.
+2. **Diagnostics and activity log.** Show observations separately from likely causes. Start with overheating, overnight battery drain and module conflicts. Let the owner preview and redact a report for DroidCommand. Keep a bounded, deletable local history of approvals, outcomes and verification results. Exclude raw command output and secrets. Test offline use and report cancellation.
+3. **Applications, modules and recovery.** Preview app freeze/unfreeze, backup and restore, and supported module install, disable, enable and removal operations. Require a compatible provider, a recovery plan and explicit approval for each change. Start with one reversible operation on a spare device. Verify the result, restore the previous state and test interruption before expanding support. Track boot slot and image compatibility separately. Keep boot writes unavailable until recovery has been demonstrated for the exact target.
+4. **Performance and battery profiles.** Compare Balanced, Battery Saver, Gaming and Local AI workloads against a baseline. Show foreground time, measured battery change, temperatures and available FPS data. Label estimates and avoid attributing all drain to the foreground app. Evaluate touch boost and scheduler clamps only on supported kernels. Honor thermal limits, pause on overheating and verify restoration on exit, crash and reboot. Avoid competing writers by assigning Android settings to DroidCommand and supported kernel controls to VictorRoot.
+5. **Fleet recommendations.** Opt in per device to share a minimal, timestamped summary through the existing paired controller. Compare model fit, memory, battery, temperature and queue depth before suggesting a phone. Validate offline, stale, revoked and overloaded devices before allowing scheduling. Preserve local-only use throughout.
+
+### Related implementation plans
+
+- [VictorSuite](https://github.com/Victorious93/VictorSuite/blob/main/ROADMAP.md) — terminal explanations and editable suggestions.
+- [VictorFiles](https://github.com/Victorious93/VictorFiles/blob/main/docs/POWER_TOOLS.md) — verified backup and permission review.
+- [DreamOS-Victorious](https://github.com/Victorious93/DreamOS-Victorious/blob/main/docs/ROADMAP.md) — guest resource limits.
+- [VictorBots](https://github.com/Victorious93/VictorBots/blob/main/docs/ROADMAP.md) — job scheduling and duplicate prevention.
+- [VictorLinux](https://github.com/Victorious93/VictorLinux/blob/main/docs/FLEET_INTEGRATION_PLAN.md) — paired-device health and model placement.
+- [droidcommand-AI](https://github.com/Victorious93/droidcommand-AI/blob/main/docs/SYSTEM_SETTINGS.md) — per-app settings triggers.
+- [droidcommand-AI](https://github.com/Victorious93/droidcommand-AI/blob/main/docs/FLEET_CONTROL.md) — AI diagnostics and approval.
