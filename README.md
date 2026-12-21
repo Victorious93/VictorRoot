@@ -38,7 +38,9 @@ Local review uses fixed rules for battery level (20% or less), thermal stress, A
 
 **Preview diagnostic report** shows the UTC scan time, five broad categories and applicable suggestions. No device identifiers, exact capacities, manager or module names, root results, logs or history are included. Cancel to keep it local. **Choose app** opens Android sharing. The selected recipient gets the previewed text and controls how it is used. DroidCommand-AI's shared text entry point is a display-only preview. Sharing does not request an AI analysis or run repairs.
 
-For an optional local explanation with a compatible DroidCommand-AI build, tap **Copy report**. The clipboard may retain this text. In DroidCommand-AI Chat options, select an imported GGUF model, open **Explain a VictorRoot report**, paste the report and review the categories before tapping **Explain locally**. Clear the clipboard after use. This is a manual handoff. Cross-app testing is pending.
+For a clipboard-free handoff, tap **Open in DroidCommand-AI**. This sends the previewed text to the installed Android component in `ai.droidcommand.app`. It does not authenticate the app's signing key. If unavailable, the preview stays open. In a compatible build, reveal the text, tap **Continue to local review**, select a GGUF model and tap **Explain locally**. The model receives only the five categories.
+
+For manual transfer, tap **Copy report**. The clipboard may retain this text. In DroidCommand-AI Chat options, select an imported GGUF model, open **Explain a VictorRoot report**, paste the report and review the categories before tapping **Explain locally**. Clear the clipboard after use. This is a manual handoff. Cross-app testing is pending.
 
 ## Build and test
 

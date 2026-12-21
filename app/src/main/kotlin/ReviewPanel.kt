@@ -18,13 +18,14 @@ internal fun ReviewPanel(time: Long, readings: List<Reading>) {
     val context = LocalContext.current
     var preview by remember(time) { mutableStateOf<String?>(null) }
     var copyStatus by remember(time) { mutableStateOf("") }
+    var directError by remember(time) { mutableStateOf("") }
     var failed by remember(time) { mutableStateOf(false) }
     val advice = readings.mapNotNull { row -> row.signal.advice?.let { row.label + " · " + it } }
     Text("Local review", style = MaterialTheme.typography.titleMedium)
     advice.forEach { Text(it) }
     if (advice.isEmpty()) Text("No recommendations from the available readings.")
     if (readings.any { it.signal == Signal.UNKNOWN }) Text("Some readings could not be assessed.")
-    OutlinedButton(onClick = { copyStatus = ""; preview = report(time, readings); failed = false }) {
+    OutlinedButton(onClick = { copyStatus = ""; directError = ""; preview = report(time, readings); failed = false }) {
         Text("Preview diagnostic report")
     }
     if (failed) Text("Could not open sharing. Check available apps and try again.")
@@ -35,7 +36,24 @@ internal fun ReviewPanel(time: Long, readings: List<Reading>) {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(body)
-                    Text("Choose app shares this text. For an on-device explanation, copy it and paste into DroidCommand-AI’s Chat options under Explain a VictorRoot report. Your keyboard or clipboard manager may retain a copy.")
+                    Text("Open the report in DroidCommand-AI to review it. You choose whether to run a local model there.")
+                    Button(onClick = {
+                        val send = Intent(Intent.ACTION_SEND).apply {
+                            setClassName("ai.droidcommand.app", "ai.droidcommand.app.ui.share.SharedTextPreviewActivity")
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, body)
+                        }
+                        try {
+                            context.startActivity(send)
+                            preview = null
+                        } catch (_: ActivityNotFoundException) {
+                            directError = "DroidCommand-AI preview unavailable. Install or update the app."
+                        } catch (_: SecurityException) {
+                            directError = "Android blocked the preview. Nothing was copied."
+                        }
+                    }) { Text("Open in DroidCommand-AI") }
+                    if (directError.isNotEmpty()) Text(directError)
+                    Text("Choose app opens Android sharing. Copy report uses the clipboard, which may retain the text.")
                     TextButton(onClick = {
                         val clip = ClipData.newPlainText("VictorRoot report", body)
                         clip.description.extras = PersistableBundle().apply {
