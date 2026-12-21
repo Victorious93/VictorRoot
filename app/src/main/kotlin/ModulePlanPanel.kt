@@ -20,6 +20,7 @@ internal fun ModulePlanPanel(scan: Snapshot?, managers: Map<Manager, Status>?, l
     val scope = rememberCoroutineScope()
     var plan by remember { mutableStateOf<ModulePlan?>(null) }
     var pending by remember { mutableStateOf<ModulePlan?>(null) }
+    var approval by remember { mutableStateOf<ModulePlan?>(null) }
     var clearing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(true) }
     var damaged by remember { mutableStateOf(false) }
@@ -65,7 +66,7 @@ internal fun ModulePlanPanel(scan: Snapshot?, managers: Map<Manager, Status>?, l
             TextButton(onClick = { scope.launch { sync() } }) { Text("Reload plan") }
         }
         active == null -> {
-            Text("Plan one toggle in your manager. Start with a complete scan under two minutes old, with no pending removals.")
+            Text("Plan one module change. Start with a complete scan under two minutes old, with no pending removals.")
             if (scan != null && eligibleBaseline(scan, System.currentTimeMillis())) {
                 TextButton(onClick = { showChoices = !showChoices }) {
                     Text(if (showChoices) "Hide choices" else "Choose one module")
@@ -79,9 +80,11 @@ internal fun ModulePlanPanel(scan: Snapshot?, managers: Map<Manager, Status>?, l
         }
         else -> {
             Text(if (active.restoring) "Restore original marker" else "Planned change", style = MaterialTheme.typography.titleSmall)
-            Text("${active.action} ${active.id} in your trusted manager. Check the module identity there first.")
+            Text("${active.action} ${active.id} · Check the module identity in your trusted manager first.")
             Text("Baseline · ${DateFormat.getDateTimeInstance().format(Date(active.before.time))} · ${active.original}")
-            Text("Expected · ${active.target}. No changes are sent to the manager. A reboot may affect startup. Keep an independent recovery method available.")
+            Text("Expected · ${active.target}. Saving a plan changes no files in the module. A reboot may affect startup. Keep an independent recovery method available.")
+            Button(onClick = { approval = active }) { Text("${active.action} with root…") }
+            Text("Alternatively, make the change in your trusted manager.")
             managers?.forEach { (manager, status) ->
                 if (status is Status.Visible && manager.id != "moe.shizuku.privileged.api") {
                     TextButton(onClick = {
@@ -137,6 +140,51 @@ internal fun ModulePlanPanel(scan: Snapshot?, managers: Map<Manager, Status>?, l
             TextButton(onClick = { clearing = true }) { Text("Forget recovery plan") }
         }
     }
+    approval?.let { request ->
+        AlertDialog(
+            onDismissRequest = { approval = null },
+            title = { Text("${request.action} ${request.id} with root?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(if (request.target == DISABLED) "Create this module’s disable marker." else
+                        "Remove this module’s disable marker. Its code may run with root at next boot.")
+                    Text("Only proceed for a trusted module. A folder name cannot prove identity. Changes can affect startup. Keep an independent recovery method.")
+                    Text("VictorRoot will request root for the change and again to check the result. It will not reboot.")
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy && active == request && !failed, onClick = {
+                    approval = null
+                    if (!busy && active == request && !failed) {
+                        busy = true
+                        result = null
+                        note = ""
+                        log.record(Event.MODULE_REQUEST)
+                        scope.launch {
+                            try {
+                                val ok = runInterruptible(Dispatchers.IO) {
+                                    MarkerChange.apply(File(context.noBackupFilesDir, "module-recovery-v1"), request)
+                                }
+                                if (!ok) {
+                                    note = "Change unconfirmed. Check access, pending updates and inventory. Verify markers before retrying."
+                                    log.record(Event.MARKER_UNCONFIRMED)
+                                } else {
+                                    val list = runInterruptible(Dispatchers.IO) { scanModules() }
+                                    val checked = request.verify(list?.let { moduleSnapshot(System.currentTimeMillis(), it) })
+                                    result = checked
+                                    log.record(if (checked.result == MarkerResult.MATCH) Event.MARKER_MATCH else Event.MARKER_UNCONFIRMED)
+                                    note = "Refresh the dashboard scan to update the earlier list."
+                                }
+                            } finally {
+                                busy = false
+                            }
+                        }
+                    }
+                }) { Text(request.action) }
+            },
+            dismissButton = { TextButton(onClick = { approval = null }) { Text("Cancel") } }
+        )
+    }
     if (note.isNotBlank()) Text(note)
     val next = pending
     if (next != null || clearing) AlertDialog(
@@ -150,7 +198,7 @@ internal fun ModulePlanPanel(scan: Snapshot?, managers: Map<Manager, Status>?, l
                     next.restoring -> "Switch the plan to the original marker. Verify the module is still the same before undoing the change."
                     else -> "Store the full folder and marker list privately until you forget this plan. This cannot restore deleted files or recover a phone that fails to boot."
                 })
-                Text("VictorRoot never performs the toggle.")
+                Text("Saving or clearing a plan never changes module markers.")
             }
         },
         confirmButton = {

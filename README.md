@@ -43,9 +43,9 @@ Unsaved results stay on the current screen until cleared, rescanned or the activ
 ## Plan a module change and check restoration
 
 1. Run **Scan modules with root**. Within two minutes, choose one module from a complete list with no pending removals. Save the plan to retain the original folder names and markers in private, backup-excluded storage across restarts.
-2. Open the trusted manager you use. The shortcuts only launch visible manager apps. Check the module identity and make the single toggle yourself. VictorRoot sends no command or module name to the manager.
-3. Return and tap **Verify markers with root**. This requests a separate fresh scan. The target must match and every other listed folder and marker must agree with the baseline.
-4. To undo, select **Plan restoration**, reverse the toggle in the manager and verify again. **Forget recovery plan** removes only the local record. Clearing snapshot history does not delete this plan.
+2. Verify the folder identity in your trusted manager. Choose **Disable with root** or **Enable with root** and confirm. VictorRoot requires an existing superuser provider. It checks the saved plan and folder markers before changing one empty disable file. Pending removals, update markers, unexpected visible entries and linked module folders block the change.
+3. A separate root scan verifies the expected state. After any interruption or timeout, select **Verify markers with root** before retrying. You can also make the change manually in the provider manager and verify here.
+4. Use **Plan restoration** and confirm the reverse change separately. Forgetting a plan does not reverse a change. No reboot is initiated. Enabling a module may allow privileged code at startup. Only use trusted modules and avoid concurrent changes. Provider-specific hooks are not invoked.
 
 Verification lists differences against the expected inventory. A failed or interrupted check never counts as a match. Run verification again after returning to the app. If the plan file is damaged, **Reset damaged plan** asks for confirmation and checks the file again before removing it. It preserves readable plans and separate scan histories.
 
