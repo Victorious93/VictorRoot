@@ -87,3 +87,11 @@ Architecture, decisions and progress are tracked in [docs/GUIDE.md](docs/GUIDE.m
 Swipe the top row to reach Access, Health, Managers, Modules, Activity and Device. Selecting a section scrolls to it without issuing a new privileged request.
 
 Health includes battery temperature, bootloader lock, Verified Boot color and active slot when Android exposes them. The battery sensor and overall thermal stress measure different things. Boot properties are local observations and cannot attest to device integrity. Missing or unexpected values remain unavailable. Saving a health baseline includes these readings. The shared summary still omits them.
+
+## Full OTA image import
+
+In **Root installer**, choose the method and the partition confirmed for your exact ROM build. Select a full OTA ZIP with a top-level payload.bin, or the payload file itself. APatch offers boot only. A raw image remains an alternative. Files are read on the phone without a root request. Keep the installer open and allow space for two partition images.
+
+Supports version 2 full payloads with one destination extent per operation and REPLACE, REPLACE_BZ, REPLACE_XZ or ZERO data. The extractor rejects unsupported operations, incremental updates, overlapping or incomplete layouts, missing partitions and mismatched partition hashes. It limits manifests to 16 MiB and output to 512 MiB. A matching manifest hash does not verify the ROM publisher, device or build. This stage does not patch images or flash partitions.
+
+Tests use synthetic fixtures. A full Project Infinity X release for avicii still needs validation against an independent extraction. Format reference: [Android update metadata](https://android.googlesource.com/platform/system/update_engine/+/refs/heads/main/update_metadata.proto).

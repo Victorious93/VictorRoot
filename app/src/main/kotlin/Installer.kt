@@ -19,7 +19,9 @@ import java.io.IOException
 internal fun Installer() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var route by remember { mutableStateOf(RootMethod.MAGISK) }
+    var route by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(RootMethod.MAGISK) }
+    var partition by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("boot") }
+    var work by remember { mutableStateOf<Job?>(null) }
     var stored by remember { mutableStateOf(emptyList<String>()) }
     var current by remember { mutableStateOf<StockImage?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
@@ -36,12 +38,15 @@ internal fun Installer() {
         busy = true
         current = null
         status = ""
-        scope.launch {
+        work = scope.launch {
             try {
                 current = runInterruptible(Dispatchers.IO) { task() }
                 status = if (current == null) "Private copy deleted." else "Image read and checksum verified."
                 stored = withContext(Dispatchers.IO) { refreshList() }
+            } catch (e: OtaProblem) {
+                status = e.message ?: "Unsupported ROM package."
             } catch (e: CancellationException) {
+                status = "Import canceled."
                 throw e
             } catch (_: IllegalArgumentException) {
                 status = "Invalid, incomplete or unsupported image, checksum mismatch, or larger than 512 MiB."
@@ -62,6 +67,16 @@ internal fun Installer() {
         }
     }
 
+    val rom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val target = if (route == RootMethod.APATCH) "boot" else partition
+            runTask {
+                if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
+                context.contentResolver.openInputStream(uri)?.use { OtaImage.extract(dir, it, target) } ?: throw IOException()
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Root installer", style = MaterialTheme.typography.headlineMedium)
@@ -73,12 +88,28 @@ internal fun Installer() {
         Text("First target · OnePlus Nord 5G (avicii), Project Infinity X. Use the unmodified image from the exact installed ROM build. Keep a separate off-device recovery copy.")
         Text("Root method", style = MaterialTheme.typography.titleLarge)
         RootMethod.entries.forEach { method ->
-            FilterChip(selected = method == route, onClick = { route = method }, label = { Text(method.label) })
+            FilterChip(enabled = !busy, selected = method == route, onClick = { route = method; if (method == RootMethod.APATCH) partition = "boot" }, label = { Text(method.label) })
         }
         Text(route.requirement)
         Text("An unlocked bootloader is generally required. Unlocking can erase user data. This screen cannot verify the lock state or kernel support.")
+        Text("Full ROM package", style = MaterialTheme.typography.titleMedium)
+        Text("Select the partition confirmed by your firmware. Extraction reads the OTA locally and may take several minutes. Stay on this screen. Allow space for two image copies.")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            for (name in listOf("boot", "init_boot")) {
+                FilterChip(enabled = !busy && (name == "boot" || route != RootMethod.APATCH),
+                    selected = partition == name, onClick = { partition = name }, label = { Text(name) })
+            }
+        }
+        Button(enabled = !busy, onClick = { rom.launch(arrayOf("*/*")) }) {
+            Text("Extract $partition from ZIP or payload.bin")
+        }
+        if (busy) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            TextButton(onClick = { work?.cancel() }) { Text("Cancel import") }
+        }
+        Text("Raw image", style = MaterialTheme.typography.titleMedium)
         Button(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) {
-            Text(if (busy) "Checking image…" else "Inspect and keep private copy")
+            Text("Inspect and keep private copy")
         }
         Text("Reads a raw .img up to 512 MiB. Checks header layout and compares SHA-256 after copying. This cannot prove authenticity, build compatibility or absence of earlier patches.")
         if (status.isNotBlank()) Text(status)
