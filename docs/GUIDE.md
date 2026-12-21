@@ -111,3 +111,9 @@ Prioritize the diagnostic workflow inspired by [ObsidianBox Modern](https://gith
 3. **Device-specific checks pending.** Magisk needs the correct ramdisk target. Check KernelSU LKM support and kernel KMI separately from GKI and custom-kernel builds. APatch requires boot.img and compatible kernel features. Retain the original image and verify a distinct patched output offline before any device test.
 4. **Installation pending.** Support documented unlocked-device paths with a separate PC or second-phone host where necessary. Require user-confirmed target, explicit approval and tested recovery. No unattended unlock or flash.
 5. **Superuser pending.** Provider builds must authorize VictorRoot as the manager through supported integration. Bind requests to actual caller identity, default to deny, support one-time and timed permissions, revocation and decision logs. The current UID check does not confer authority over other apps.
+
+## 0.4.0 · Offline image review
+
+The installer hashes the file and both unpadded payloads in a single streaming pass. Revalidation checks the content-addressed private original. Export reopens the saved document and compares every digest and size before reporting success. External files may remain after cancellation. The app never deletes an external document.
+
+Synthetic tests cover short reads, legacy 2 KiB pages, padding, changed targets, layout mismatches, corrupted originals and incorrect readback. On the Nord, test cancellation and a write-only destination before trusting any export. Hardware and provider integration remain pending. Do not infer bootability from a payload difference.

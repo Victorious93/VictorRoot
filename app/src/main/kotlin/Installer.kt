@@ -8,6 +8,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -19,9 +20,11 @@ import java.io.IOException
 internal fun Installer() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var route by remember { mutableStateOf(RootMethod.MAGISK) }
+    var route by rememberSaveable { mutableStateOf(RootMethod.MAGISK) }
     var stored by remember { mutableStateOf(emptyList<String>()) }
     var current by remember { mutableStateOf<StockImage?>(null) }
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    var candidate by remember { mutableStateOf<StockImage?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
@@ -31,15 +34,17 @@ internal fun Installer() {
         .sortedByDescending { it.lastModified() }.map { it.name.removePrefix("stock-").removeSuffix(".img") }
     LaunchedEffect(Unit) { stored = withContext(Dispatchers.IO) { refreshList() } }
 
-    fun runTask(task: () -> StockImage?) {
+    fun runTask(exporting: Boolean = false, compared: (() -> StockImage?)? = null, task: () -> StockImage?) {
         if (busy) return
         busy = true
+        candidate = null
         current = null
         status = ""
         scope.launch {
             try {
                 current = runInterruptible(Dispatchers.IO) { task() }
-                status = if (current == null) "Private copy deleted." else "Image read and checksum verified."
+                candidate = compared?.invoke()
+                status = if (exporting) "Export verified by reading back the saved file." else if (current == null) "Private copy deleted." else "Image read and checksum verified."
                 stored = withContext(Dispatchers.IO) { refreshList() }
             } catch (e: CancellationException) {
                 throw e
@@ -47,9 +52,12 @@ internal fun Installer() {
                 status = "Invalid, incomplete or unsupported image, checksum mismatch, or larger than 512 MiB."
             } catch (_: IOException) {
                 status = "Could not access image. Check the file and free space."
+            } catch (_: UnsupportedOperationException) {
+                status = "This file provider does not support the operation."
             } catch (_: SecurityException) {
                 status = "File access denied."
             } finally {
+                if (exporting && current == null) status = "Export unverified. Discard any partial output. " + status
                 busy = false
             }
         }
@@ -59,6 +67,32 @@ internal fun Installer() {
         if (uri != null) runTask {
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
             context.contentResolver.openInputStream(uri)?.use { StockStore.stage(dir, it) } ?: throw IOException()
+        }
+    }
+
+    val comparePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val digest = pending
+        pending = null
+        if (uri != null && digest != null) {
+            val resolver = context.contentResolver
+            var inspected: StockImage? = null
+            runTask(compared = { inspected }) {
+                val source = StockStore.recheck(dir, digest)
+                inspected = resolver.openInputStream(uri)?.use { StockStore.inspect(it) } ?: throw IOException()
+                source
+            }
+        }
+    }
+    val exportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val digest = pending
+        pending = null
+        if (uri != null && digest != null) runTask(exporting = true) {
+            val resolver = context.contentResolver
+            StockStore.export(dir, digest,
+                { resolver.openOutputStream(uri, "wt") ?: throw IOException() },
+                { resolver.openInputStream(uri) ?: throw IOException() })
         }
     }
 
@@ -85,7 +119,29 @@ internal fun Installer() {
         current?.let { image ->
             Text("Header v${image.version} · ${image.bytes} bytes\nKernel · ${image.kernel} bytes\nRamdisk · ${image.ramdisk} bytes")
             Text(image.assessment(route))
-            Text("SHA-256\n${image.digest}")
+            Text("Original SHA-256\n${image.digest}")
+            OutlinedButton(enabled = !busy, onClick = {
+                pending = image.digest
+                exportPicker.launch("original-${image.digest.take(12)}.img")
+            }) { Text("Export original image") }
+            Text("Choose trusted offline storage. Keep a separate copy off the phone. An interrupted export may be incomplete.")
+            OutlinedButton(enabled = !busy, onClick = {
+                pending = image.digest
+                comparePicker.launch(arrayOf("*/*"))
+            }) { Text("Compare a patched image") }
+            Text("Reads a second raw image without keeping it. KernelSU checks cover LKM mode only.")
+            candidate?.let { other ->
+                Text("${route.label} comparison", style = MaterialTheme.typography.titleMedium)
+                Text(compareImages(image, other, route).message)
+                Text("Candidate header v${other.version} · ${other.bytes} bytes")
+                fun change(a: String?, b: String?) = when {
+                    a == null && b == null -> "Absent in both"
+                    a == b -> "Unchanged"
+                    else -> "Changed"
+                }
+                Text("Kernel · ${change(image.kernelHash, other.kernelHash)}\nRamdisk · ${change(image.ramdiskHash, other.ramdiskHash)}")
+                Text("Candidate SHA-256\n${other.digest}")
+            }
         }
         if (stored.isNotEmpty()) Text("Private copies", style = MaterialTheme.typography.titleLarge)
         stored.forEach { digest ->
@@ -93,7 +149,7 @@ internal fun Installer() {
             Row {
                 TextButton(enabled = !busy, onClick = {
                     runTask {
-                        storedImage(dir, digest).inputStream().use { StockStore.inspect(it) }.also { require(it.digest == digest) }
+                        StockStore.recheck(dir, digest)
                     }
                 }) { Text("Recheck") }
                 TextButton(enabled = !busy, onClick = { removing = digest }) { Text("Delete copy") }
