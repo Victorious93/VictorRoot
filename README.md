@@ -111,3 +111,9 @@ The separate ARM64 preview uses [Magisk-V at abfc69364d5b](https://github.com/Vi
 The engine runs without su, keeps verity and encryption flags enabled, and never writes a partition. The output must have a recognized Magisk ramdisk, matching kernel hash and layout, fit within the source file size and pass export readback. **Do not flash preview output.** The manager signing relationship, physical ARM64 execution and boot compatibility with the Nord’s exact Project Infinity X build remain unverified.
 
 From a clean checkout on Linux with Android SDK, JDK 17, Python 3, Rust and Gradle as in CI, run `bash tools/build-magisk-v.sh`, then `gradle -PmagiskPreview=true :app:assembleDebug`. The preview bundles the pinned fork's native tools and scripts under its [GPLv3 license](https://github.com/Victorious93/Magisk-V/blob/abfc69364d5b8b9ea39c4cd2f0b3e13c534bc3d6/LICENSE), included under assets/magisk-v. Its complete source and submodule references are at the pinned link above. The standard APK does not include these components.
+
+## KernelSU-V module check
+
+Choose KernelSU in Root installer. The running kernel release is compared with the [fork’s build matrix](https://github.com/Victorious93/KernelSU-V/blob/aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15/.github/workflows/build-lkm.yml). Android version alone cannot select a module. If the kernel omits the Android tag or the required 6.18 generation, the result stays unresolved.
+
+**Inspect KernelSU-V module** reads an uncompressed ARM64 kernelsu.ko up to 16 MiB. It compares the ELF module's vermagic with the running phone, independently of any saved boot image. A shared target cannot establish provenance, signatures, symbol compatibility or bootability. The check never loads or saves the module. Installation remains pending.
