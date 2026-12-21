@@ -70,6 +70,8 @@ Missing executable, explicit denial, nonzero UID, timeout and ambiguous failures
 
 16. On a spare device with a recovery path, use a disposable test module to check both directions. Restart VictorRoot after planning and verify the baseline survives. Deny the verification request and check that no success is claimed. Confirm unrelated changes block a match. Restore in the manager, verify again and forget the plan. Device validation pending.
 
+17. Interrupt verification and reopen the app. Verify no successful result is assumed. Check expected versus observed differences for another changed module. Test damaged-plan reset, cancellation and preservation of a valid replacement. JVM tests cover storage and comparison. Android UI testing pending.
+
 The module scan uses a fixed command, a 20-second wait and a 4096-byte output limit. It validates a framed list with restricted folder names. The UID test and module listing are independent observations. Provider identity and loaded state remain unknown. Physical testing is pending.
 
 ## System Center roadmap (planned)
