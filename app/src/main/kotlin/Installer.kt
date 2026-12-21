@@ -73,6 +73,38 @@ internal fun Installer() {
         }
     }
 
+    val kernel = remember { kernelCheck(System.getProperty("os.version").orEmpty()) }
+    val arm64 = remember { "arm64-v8a" in Build.SUPPORTED_ABIS }
+    var moduleResult by remember { mutableStateOf("") }
+    val modulePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !busy) {
+            busy = true
+            moduleResult = ""
+            work = scope.launch {
+                try {
+                    moduleResult = runInterruptible(Dispatchers.IO) {
+                        val release = context.contentResolver.openInputStream(uri)?.use { moduleRelease(it) }
+                            ?: throw IOException()
+                        if (arm64) compareModule(kernel, release) else "ARM64 device support unconfirmed."
+                    }
+                } catch (e: CancellationException) {
+                    moduleResult = "Module check canceled."
+                    throw e
+                } catch (_: IllegalArgumentException) {
+                    moduleResult = "Expected an uncompressed ARM64 kernelsu.ko with readable metadata, up to 16 MiB."
+                } catch (_: IOException) {
+                    moduleResult = "Could not read the module."
+                } catch (_: SecurityException) {
+                    moduleResult = "Module access denied."
+                } catch (_: UnsupportedOperationException) {
+                    moduleResult = "This provider cannot open the module."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runTask {
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
@@ -168,6 +200,19 @@ internal fun Installer() {
             FilterChip(enabled = !busy, selected = method == route, onClick = { route = method; if (method == RootMethod.APATCH) partition = "boot" }, label = { Text(method.label) })
         }
         Text(route.requirement)
+        if (route == RootMethod.KERNELSU) {
+            Text("KernelSU-V · Loadable module", style = MaterialTheme.typography.titleMedium)
+            Text(if (!arm64) "This check requires ARM64." else kernel.reason)
+            if (arm64) {
+                kernel.target?.let { Text("Running kernel target · $it") }
+                OutlinedButton(enabled = !busy, onClick = {
+                    moduleResult = ""
+                    modulePicker.launch(arrayOf("*/*"))
+                }) { Text("Inspect KernelSU-V module") }
+                if (moduleResult.isNotBlank()) Text(moduleResult)
+            }
+            Text("Compares the running phone with module metadata. The selected boot image is checked separately. No module is loaded or installed.")
+        }
         Text("An unlocked bootloader is generally required. Unlocking can erase user data. This screen cannot verify the lock state or kernel support.")
         Text("Full ROM package", style = MaterialTheme.typography.titleMedium)
         Text("Select the partition confirmed by your firmware. Extraction reads the OTA locally and may take several minutes. Stay on this screen. Allow space for two image copies.")
