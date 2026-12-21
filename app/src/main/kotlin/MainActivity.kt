@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 private val mint = Color(0xFF79E6C0)
 private val muted = Color(0xFFB1C4CF)
 
-private data class Scan(val managers: Map<Manager, Status>, val health: List<Reading>)
+private data class Scan(val managers: Map<Manager, Status>, val health: List<Reading>, val time: Long = System.currentTimeMillis())
 
 class MainActivity : ComponentActivity() {
     private var generation by mutableIntStateOf(0)
@@ -82,6 +82,12 @@ private fun Dashboard(results: Scan?, refresh: () -> Unit) {
         OutlinedButton(onClick = refresh, enabled = results != null) {
             Text(if (results == null) "Scanning…" else "Scan again")
         }
+        HistoryPanel(results?.let { scan ->
+            Snapshot(scan.time, scan.health.associate { it.label to it.value } + mapOf(
+                "Kernel" to (System.getProperty("os.version")?.take(128)?.ifBlank { null } ?: "Unavailable"),
+                "Security patch" to Build.VERSION.SECURITY_PATCH.ifBlank { "Unavailable" }
+            ))
+        }, modules = false)
         Text("Manager apps", style = type.titleLarge)
         Text("Package visibility cannot identify the active root provider. Hidden or renamed apps may be missing. Shizuku can also run through ADB.", color = muted)
         results?.managers?.forEach { (manager, status) ->
@@ -130,6 +136,7 @@ private fun RootPanel() {
 private fun ModulePanel() {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
+    var scannedAt by remember { mutableLongStateOf(0L) }
     var attempted by remember { mutableStateOf(false) }
     var snapshot by remember { mutableStateOf<ModuleList?>(null) }
     Text("Root modules", style = MaterialTheme.typography.titleLarge)
@@ -142,6 +149,7 @@ private fun ModulePanel() {
             scope.launch {
                 try {
                     snapshot = runInterruptible(Dispatchers.IO) { scanModules() }
+                    scannedAt = System.currentTimeMillis()
                 } finally {
                     busy = false
                 }
@@ -160,4 +168,5 @@ private fun ModulePanel() {
         }
         attempted -> Text("Module access unverified. Permission, timeout or an unavailable folder may prevent a scan.")
     }
+    HistoryPanel(last?.let { moduleSnapshot(scannedAt, it) }, modules = true)
 }

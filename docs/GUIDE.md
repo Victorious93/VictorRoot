@@ -10,11 +10,12 @@ An offline Android dashboard for rooted and root-curious devices. It reports whi
 
 | Piece | File | Role |
 |---|---|---|
+| History | `History.kt`, `HistoryPanel.kt` | Separate, manual health and complete module baselines. Five each in noBackupFilesDir. Serialized IO and atomic replacement. No manager versions, UID results or raw commands stored. |
 | Diagnostics | `app/src/main/kotlin/Diagnostics.kt` | Unprivileged SELinux status and a separately requested module folder snapshot. No privileged scan on resume. |
 | System health | `app/src/main/kotlin/SystemHealth.kt` | Independent Android readings on the scan worker. Unit coverage in `SystemHealthTest.kt`. Device verification pending. |
 | Manager list and scan logic | `app/src/main/kotlin/Inventory.kt` | Known package IDs, `Status` (`Visible`, `Unseen`, `Restricted`), `inventory(lookup)` which isolates `SecurityException` per package |
 | Optional access check | `app/src/main/kotlin/RootCheck.kt` | Single fixed UID probe, bounded output, timed wait and process cleanup |
-| UI | `app/src/main/kotlin/MainActivity.kt` | Single Compose screen; rescans on every resume and on "Scan again"; results kept in memory only |
+| UI | `app/src/main/kotlin/MainActivity.kt` | Single Compose screen; rescans on every resume and on "Scan again"; live readings kept in memory unless explicitly saved |
 | Package visibility | `app/src/main/AndroidManifest.xml` | `<queries>` lists only the known manager IDs (no `QUERY_ALL_PACKAGES`) |
 | Tests | `app/src/test/kotlin/InventoryTest.kt` | JUnit 5: hidden packages stay unknown, denials are isolated, manifest queries only known IDs and declares no permissions |
 | CI | `.github/workflows/android.yml` | JDK 17, SDK package `platforms;android-37.0` / build tools 37.0.0, Gradle 9.8.2; runs unit tests and builds the debug APK, uploads it as an artifact |
@@ -52,6 +53,8 @@ Missing executable, explicit denial, nonzero UID, timeout and ambiguous failures
 
 8. Compare SELinux with the device report. Confirm a missing executable shows Unavailable.
 9. Deny the module request and check that no empty inventory is claimed. Grant once on a spare device, compare marker files, clear the list, rotate and resume. Neither privileged action should repeat.
+
+10. Save health and module scans independently. Restart, select an older scan and check that history opens without su. Confirm a partial module scan cannot produce removal claims. Cancel deletion, then delete one history and verify the other survives restart. Device validation pending.
 
 The module scan uses a fixed command, a 20-second wait and a 4096-byte output limit. It validates a framed list with restricted folder names. The UID test and module listing are independent observations. Provider identity and loaded state remain unknown. Physical testing is pending.
 

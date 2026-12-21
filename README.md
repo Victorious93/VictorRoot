@@ -12,7 +12,7 @@ VictorRoot checks common IDs for Magisk, KernelSU, KernelSU Next, APatch, SukiSU
 
 ## System health
 
-Each scan checks SELinux with unprivileged `/system/bin/getenforce` and refreshes battery level and charging state, system RAM, space on the app’s storage volume and Android’s thermal status (Android 10+). These readings stay in memory. A blocked or missing reading says nothing about device health. Scanning never requests root.
+Each scan checks SELinux with unprivileged `/system/bin/getenforce` and refreshes battery level and charging state, system RAM, space on the app’s storage volume and Android’s thermal status (Android 10+). These readings stay in memory unless you save them. A blocked or missing reading says nothing about device health. Scanning never requests root.
 
 ## Check root access
 
@@ -24,7 +24,13 @@ A successful result requires exit code zero and only UID 0 in the trimmed output
 
 **Scan modules with root** makes a separate, optional superuser request. Choose a one-time grant where supported. The fixed scan checks UID 0, reads up to 32 non-hidden directory entries under `/data/adb/modules` and checks for `disable` and `remove` files. It skips symbolic links and does not run module scripts. The list cannot confirm which manager provided access or which modules loaded. A failed scan leaves access unverified.
 
-Results stay on the current screen until cleared, rescanned or the activity is recreated. Returning to the app never repeats a privileged scan.
+Unsaved results stay on the current screen until cleared, rescanned or the activity is recreated. Returning to the app never repeats a privileged scan.
+
+## Compare saved scans
+
+Use **Save health scan** to keep the displayed readings, kernel and patch date. **Save module scan** separately stores folder names and markers from a complete scan. Neither action starts a scan. Each history keeps five manually saved snapshots in private, backup-excluded storage. Saved entries can be viewed after reopening the app without another root request.
+
+Select a date to compare against the current scan. Missing readings are marked **Cannot compare**. Newly listed or missing folders describe visibility changes only. Partial scans cannot establish a change. Clearing the live module list leaves saved scans intact. Use **Clear module history** or **Clear health history** to delete the corresponding saved data.
 
 ## Build and test
 
