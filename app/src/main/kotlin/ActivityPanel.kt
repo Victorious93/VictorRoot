@@ -11,21 +11,21 @@ import java.util.Date
 
 @Composable
 internal fun ClientPanel(log: ActivityLog) {
-    var family by remember { mutableStateOf<ClientFamily?>(null) }
+    var report by remember { mutableStateOf<ClientReport?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Text("Superuser client", style = MaterialTheme.typography.titleLarge)
     Text("Runs su -v only when tapped. A provider may prompt. Its self-reported name cannot prove access or identify the manager that granted it.")
     OutlinedButton(enabled = !busy, onClick = {
         if (!busy) {
-            family = null
+            report = null
             busy = true
             log.record(Event.VERSION_REQUEST)
             scope.launch {
                 try {
-                    val observed = runInterruptible(Dispatchers.IO) { checkClient() }
-                    family = observed
-                    log.record(when (observed) {
+                    val observed = runInterruptible(Dispatchers.IO) { inspectClient() }
+                    report = observed
+                    log.record(when (observed.family) {
                         ClientFamily.UNAVAILABLE, ClientFamily.UNKNOWN -> Event.VERSION_UNKNOWN
                         else -> Event.VERSION_MATCH
                     })
@@ -34,8 +34,11 @@ internal fun ClientPanel(log: ActivityLog) {
                 }
             }
         }
-    }) { Text(if (busy) "Checking…" else "Check client family") }
-    family?.let { Text("Last result · ${it.label}") }
+    }) { Text(if (busy) "Checking…" else "Check client and version") }
+    report?.let {
+        Text("Last result · ${it.family.label}")
+        Text("Numeric client version · ${it.version ?: "Unavailable"}")
+    }
 }
 
 @Composable
