@@ -51,6 +51,23 @@ internal object PlanStore {
         return ModulePlan(Snapshot(saved.time, values), id, key.startsWith("+"))
     }
 
+    // A stale dialog must never clear a valid replacement or treat a transient I/O failure as corruption.
+    @Synchronized
+    fun resetDamaged(file: File): Boolean {
+        try {
+            read(file)
+            return false
+        } catch (_: IllegalArgumentException) {
+            // Invalid structure.
+        } catch (_: java.io.EOFException) {
+            // Truncated record.
+        } catch (_: java.io.UTFDataFormatException) {
+            // Invalid encoded field.
+        }
+        History.clear(file)
+        return true
+    }
+
     @Synchronized
     fun replace(file: File, expected: ModulePlan?, next: ModulePlan?) {
         require(read(file) == expected)
@@ -63,4 +80,13 @@ internal object PlanStore {
         val values = next.before.values.mapKeys { if (it.key == next.id) prefix + it.key else it.key }
         History.save(file, Snapshot(next.before.time, values))
     }
+}
+
+internal data class Verification(val result: MarkerResult, val differences: List<String>)
+
+internal fun ModulePlan.verify(current: Snapshot?): Verification {
+    val result = check(current)
+    if (current == null || current.time <= before.time) return Verification(result, emptyList())
+    val expected = before.copy(values = before.values + (id to target))
+    return Verification(result, compareScans(expected, current, modules = true))
 }

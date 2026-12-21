@@ -41,6 +41,8 @@ Unsaved results stay on the current screen until cleared, rescanned or the activ
 3. Return and tap **Verify markers with root**. This requests a separate fresh scan. The target must match and every other listed folder and marker must agree with the baseline.
 4. To undo, select **Plan restoration**, reverse the toggle in the manager and verify again. **Forget recovery plan** removes only the local record. Clearing snapshot history does not delete this plan.
 
+Verification lists differences against the expected inventory. A failed or interrupted check never counts as a match. Run verification again after returning to the app. If the plan file is damaged, **Reset damaged plan** asks for confirmation and checks the file again before removing it. It preserves readable plans and separate scan histories.
+
 A marker comparison cannot detect replacement of a module with the same folder name, confirm activation or recover a device that fails to boot. Keep a separate device recovery method. This is not a backup of module files.
 
 ## Compare saved scans
