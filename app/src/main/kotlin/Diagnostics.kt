@@ -114,4 +114,36 @@ internal fun clientFamily(response: String?): ClientFamily {
 
 internal fun checkClient(start: () -> Process = {
     ProcessBuilder("su", "-v").redirectErrorStream(true).start()
-}): ClientFamily = clientFamily(probe(5, 128, start))
+}): ClientFamily = inspectClient(start).family
+
+internal enum class BootField(val key: String, val values: Map<String, String>) {
+    LOCK("ro.boot.flash.locked", mapOf("1" to "Locked", "0" to "Unlocked")),
+    VERIFIED("ro.boot.verifiedbootstate", mapOf(
+        "green" to "Green", "yellow" to "Yellow", "orange" to "Orange", "red" to "Red"
+    )),
+    SLOT("ro.boot.slot_suffix", mapOf("_a" to "A", "_b" to "B"));
+
+    fun decode(value: String?): String? = value?.trim()?.let { values[it] }
+
+    fun read(): String? = decode(probe(1, 32) {
+        ProcessBuilder("/system/bin/getprop", key).redirectErrorStream(true).start()
+    })
+}
+
+// Only show a numeric version from an already recognized family. Never display arbitrary output.
+internal data class ClientReport(val family: ClientFamily, val version: String?)
+
+internal fun clientReport(raw: String?): ClientReport {
+    val family = clientFamily(raw)
+    val version = when (family) {
+        ClientFamily.UNAVAILABLE, ClientFamily.UNKNOWN -> null
+        else -> raw?.substringBefore(':')?.takeIf {
+            Regex("""[0-9]{1,8}(?:\.[0-9]{1,8}){0,3}""").matches(it)
+        }
+    }
+    return ClientReport(family, version)
+}
+
+internal fun inspectClient(start: () -> Process = {
+    ProcessBuilder("su", "-v").redirectErrorStream(true).start()
+}): ClientReport = clientReport(probe(5, 128, start))

@@ -45,6 +45,9 @@ internal fun thermal(status: Int): String? = when (status) {
 
 internal fun systemHealth(context: Context): List<Reading> {
     val signals = mutableMapOf<String, Signal>()
+    val battery by lazy {
+        context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    }
     return listOf(
         reading("SELinux") {
             val mode = selinuxMode()
@@ -57,7 +60,7 @@ internal fun systemHealth(context: Context): List<Reading> {
             mode
         },
         reading("Battery") {
-            val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            val intent = battery
                 ?: return@reading null
             val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
@@ -77,6 +80,12 @@ internal fun systemHealth(context: Context): List<Reading> {
             })
             listOfNotNull(percent, state).joinToString(" · ").ifEmpty { null }
         },
+        reading("Battery temperature") {
+            battery?.let { batteryTemperature(it.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)) }
+        },
+        reading("Bootloader lock") { BootField.LOCK.read() },
+        reading("Verified Boot") { BootField.VERIFIED.read() },
+        reading("Boot slot") { BootField.SLOT.read() },
         reading("Thermal stress") {
             if (Build.VERSION.SDK_INT < 29) "Requires Android 10+"
             else context.getSystemService(PowerManager::class.java)?.currentThermalStatus?.let { status ->
@@ -106,3 +115,6 @@ internal fun systemHealth(context: Context): List<Reading> {
         }
     ).map { it.copy(signal = signals[it.label] ?: Signal.UNKNOWN) }
 }
+
+internal fun batteryTemperature(tenths: Int): String? =
+    if (tenths in -500..1000) String.format(Locale.ROOT, "%.1f °C", tenths / 10.0) else null

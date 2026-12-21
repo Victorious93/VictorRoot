@@ -28,7 +28,7 @@ A successful result requires exit code zero and only UID 0 in the trimmed output
 
 ## Identify the superuser client
 
-**Check client family** explicitly runs `su -v` with a five-second wait. A manager may prompt. VictorRoot recognizes version suffixes from [Magisk](https://github.com/topjohnwu/Magisk/blob/master/native/src/core/su/su.cpp), [KernelSU](https://github.com/tiann/KernelSU/blob/main/userspace/ksud/src/su.rs), [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next/blob/dev/userspace/ksud/src/su.rs) and [APatch](https://github.com/bmax121/APatch/blob/main/apd/src/apd.rs). Both KernelSU variants can report the same family. An unavailable or unfamiliar response stays unverified. This does not authenticate the executable, establish root access or authorize module changes.
+**Check client and version** explicitly runs `su -v` with a five-second wait. A manager may prompt. VictorRoot recognizes version suffixes from [Magisk](https://github.com/topjohnwu/Magisk/blob/master/native/src/core/su/su.cpp), [KernelSU](https://github.com/tiann/KernelSU/blob/main/userspace/ksud/src/su.rs), [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next/blob/dev/userspace/ksud/src/su.rs) and [APatch](https://github.com/bmax121/APatch/blob/main/apd/src/apd.rs). The panel also shows a numeric client version when recognized. Both KernelSU variants can report the same family. An unavailable or unfamiliar response stays unverified. This does not authenticate the executable, establish root access or authorize module changes.
 
 ## Local activity
 
@@ -81,3 +81,9 @@ Android 8.0 or newer is required. On an unrooted device, confirm that the dashbo
 Tap **Check root access** separately to test the provider. The app waits up to 20 seconds for the child process. Unknown errors remain unverified.
 
 Architecture, decisions and progress are tracked in [docs/GUIDE.md](docs/GUIDE.md).
+
+## Dashboard shortcuts in 0.3.0
+
+Swipe the top row to reach Access, Health, Managers, Modules, Activity and Device. Selecting a section scrolls to it without issuing a new privileged request.
+
+Health includes battery temperature, bootloader lock, Verified Boot color and active slot when Android exposes them. The battery sensor and overall thermal stress measure different things. Boot properties are local observations and cannot attest to device integrity. Missing or unexpected values remain unavailable. Saving a health baseline includes these readings. The shared summary still omits them.

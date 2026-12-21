@@ -96,6 +96,14 @@ Prioritize the diagnostic workflow inspired by [ObsidianBox Modern](https://gith
 - [droidcommand-AI](https://github.com/Victorious93/droidcommand-AI/blob/main/docs/SYSTEM_SETTINGS.md) — per-app settings triggers.
 - [droidcommand-AI](https://github.com/Victorious93/droidcommand-AI/blob/main/docs/FLEET_CONTROL.md) — AI diagnostics and approval.
 
+## 0.3.0 dashboard checks
+
+- On a narrow screen, navigate from Access to Device and back after expanding a history panel. The scroll shortcuts keep the existing panels mounted.
+- Compare the reported lock, Verified Boot color and slot against the test device. Each fixed, unprivileged getprop call waits at most one second. Missing properties do not imply a locked bootloader.
+- Compare an old baseline against a current scan. New readings with no previous sample must say Cannot compare. Check that shared summaries omit boot fields and exact battery temperature.
+- Check client and version must run only on request. A known family with a custom version string shows its family and an unavailable numeric version. Never persist this result.
+
+
 ## Installer and provider roadmap
 
 1. **Preparation implemented, hardware test pending.** Installer.kt and InstallImage.kt handle a user-selected raw image, validate basic structure and retain a verified private copy. Test on avicii with the exact Project Infinity X release. Check the model, build, kernel, original partition layout and independent recovery copy. A custom ROM can change identity strings.
