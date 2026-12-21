@@ -24,6 +24,8 @@ import kotlinx.coroutines.withContext
 private val mint = Color(0xFF79E6C0)
 private val muted = Color(0xFFB1C4CF)
 
+private data class Scan(val managers: Map<Manager, Status>, val health: List<Reading>)
+
 class MainActivity : ComponentActivity() {
     private var generation by mutableIntStateOf(0)
 
@@ -43,9 +45,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val results by produceState<Map<Manager, Status>?>(null, generation) {
+            val results by produceState<Scan?>(null, generation) {
                 value = null
-                value = withContext(Dispatchers.IO) { inventory(::lookup) }
+                value = withContext(Dispatchers.IO) {
+                    Scan(inventory(::lookup), systemHealth(applicationContext))
+                }
             }
             MaterialTheme(colorScheme = darkColorScheme(primary = mint, background = Color(0xFF0B121B))) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -57,7 +61,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Dashboard(results: Map<Manager, Status>?, refresh: () -> Unit) {
+private fun Dashboard(results: Scan?, refresh: () -> Unit) {
     val type = MaterialTheme.typography
     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -67,12 +71,20 @@ private fun Dashboard(results: Map<Manager, Status>?, refresh: () -> Unit) {
             .padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             RootPanel()
         }
-        Text("Manager apps", style = type.titleLarge)
-        Text("Scanning checks package names only. Hidden or renamed apps may be missing. Shizuku can also run through ADB.", color = muted)
+        Text("System health", style = type.titleLarge)
+        Text("Snapshot from Android at the last scan. Thermal stress reflects system reports, not a temperature reading.", color = muted)
+        results?.health?.forEach { item ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(item.label, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                Text(item.value, Modifier.weight(1f), color = muted)
+            }
+        }
         OutlinedButton(onClick = refresh, enabled = results != null) {
             Text(if (results == null) "Scanning…" else "Scan again")
         }
-        results?.forEach { (manager, status) ->
+        Text("Manager apps", style = type.titleLarge)
+        Text("Scanning checks package names only. Hidden or renamed apps may be missing. Shizuku can also run through ADB.", color = muted)
+        results?.managers?.forEach { (manager, status) ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(manager.name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
                 Text(when (status) {

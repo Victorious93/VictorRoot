@@ -10,6 +10,10 @@ An offline Android dashboard for the Victorious Framework. VictorRoot inventorie
 
 VictorRoot checks common IDs for Magisk, KernelSU, KernelSU Next, APatch, SukiSU Nova and Shizuku. Shizuku can run through ADB. Multiple matches are shown independently. The scan runs on resume or when you tap Scan again. Results stay in memory.
 
+## System health
+
+Each scan refreshes battery level and charging state, system RAM, space on the app’s storage volume and Android’s thermal status (Android 10+). These readings stay in memory. A blocked or missing reading says nothing about device health. Scanning never requests root.
+
 ## Check root access
 
 Only **Check root access** runs `su -c "/system/bin/id -u"`. A provider may display a prompt or apply a saved policy. Choose a one-time grant when available. VictorRoot closes the child process after the check and stores no grant or history. Provider policies may persist separately.

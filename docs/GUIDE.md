@@ -6,10 +6,11 @@ Victorious Framework · keep this file current with every PR that changes scope,
 
 An offline Android dashboard for rooted and root-curious devices. It reports which root/privilege manager apps are visible in the current Android profile and basic device facts (model, Android/API level, security patch, kernel, ABIs). It is read-only.
 
-## Architecture (v0.2.0)
+## Architecture
 
 | Piece | File | Role |
 |---|---|---|
+| System health | `app/src/main/kotlin/SystemHealth.kt` | Independent Android readings on the scan worker. Unit coverage in `SystemHealthTest.kt`. Device verification pending. |
 | Manager list and scan logic | `app/src/main/kotlin/Inventory.kt` | Known package IDs, `Status` (`Visible`, `Unseen`, `Restricted`), `inventory(lookup)` which isolates `SecurityException` per package |
 | Optional access check | `app/src/main/kotlin/RootCheck.kt` | Single fixed UID probe, bounded output, timed wait and process cleanup |
 | UI | `app/src/main/kotlin/MainActivity.kt` | Single Compose screen; rescans on every resume and on "Scan again"; results kept in memory only |
@@ -45,6 +46,8 @@ Missing executable, explicit denial, nonzero UID, timeout and ambiguous failures
 4. With su absent, tap Check root access and verify no success is reported.
 5. On a rooted test device, deny the prompt, then use the provider to allow one check. Confirm only a clean UID 0 response shows success.
 6. Leave a prompt unanswered and verify the button recovers. The provider may deny first. Rotating the screen must never start another request.
+
+7. Check battery and available memory against Android settings. Plug in power, tap Scan again and confirm the charging state refreshes without a root prompt. Verify the thermal fallback on Android 8–9 and the storage label on a second device.
 
 ## System Center roadmap (planned)
 
