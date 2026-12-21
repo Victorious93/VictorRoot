@@ -95,3 +95,11 @@ Health includes battery temperature, bootloader lock, Verified Boot color and ac
 3. Choose the method, then **Compare a patched image**. Select a separate raw image produced elsewhere. VictorRoot reads that file without retaining it. The comparison looks for ramdisk changes for Magisk and KernelSU LKM, or kernel changes for APatch. It flags unexpected changes and layout differences.
 
 A matching change pattern is only an observation. It cannot prove which program modified an image, that it will boot, or that it fits a particular partition. This version never patches or flashes an image.
+
+## Full OTA image import
+
+In **Root installer**, choose the method and the partition confirmed for your exact ROM build. Select a full OTA ZIP with a top-level payload.bin, or the payload file itself. APatch offers boot only. A raw image remains an alternative. Files are read on the phone without a root request. Keep the installer open and allow space for two partition images.
+
+Supports version 2 full payloads with one destination extent per operation and REPLACE, REPLACE_BZ, REPLACE_XZ or ZERO data. The extractor rejects unsupported operations, incremental updates, overlapping or incomplete layouts, missing partitions and mismatched partition hashes. It limits manifests to 16 MiB and output to 512 MiB. A matching manifest hash does not verify the ROM publisher, device or build. This stage does not patch images or flash partitions.
+
+Tests use synthetic fixtures. A full Project Infinity X release for avicii still needs validation against an independent extraction. Format reference: [Android update metadata](https://android.googlesource.com/platform/system/update_engine/+/refs/heads/main/update_metadata.proto).

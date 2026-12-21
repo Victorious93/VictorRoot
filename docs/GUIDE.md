@@ -117,3 +117,10 @@ Prioritize the diagnostic workflow inspired by [ObsidianBox Modern](https://gith
 The installer hashes the file and both unpadded payloads in a single streaming pass. Revalidation checks the content-addressed private original. Export reopens the saved document and compares every digest and size before reporting success. External files may remain after cancellation. The app never deletes an external document.
 
 Synthetic tests cover short reads, legacy 2 KiB pages, padding, changed targets, layout mismatches, corrupted originals and incorrect readback. On the Nord, test cancellation and a write-only destination before trusting any export. Hardware and provider integration remain pending. Do not infer bootability from a payload difference.
+## Full OTA image import
+
+In **Root installer**, choose the method and the partition confirmed for your exact ROM build. Select a full OTA ZIP with a top-level payload.bin, or the payload file itself. APatch offers boot only. A raw image remains an alternative. Files are read on the phone without a root request. Keep the installer open and allow space for two partition images.
+
+Supports version 2 full payloads with one destination extent per operation and REPLACE, REPLACE_BZ, REPLACE_XZ or ZERO data. The extractor rejects unsupported operations, incremental updates, overlapping or incomplete layouts, missing partitions and mismatched partition hashes. It limits manifests to 16 MiB and output to 512 MiB. A matching manifest hash does not verify the ROM publisher, device or build. This stage does not patch images or flash partitions.
+
+Tests use synthetic fixtures. A full Project Infinity X release for avicii still needs validation against an independent extraction. Format reference: [Android update metadata](https://android.googlesource.com/platform/system/update_engine/+/refs/heads/main/update_metadata.proto).
