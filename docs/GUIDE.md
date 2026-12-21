@@ -59,6 +59,8 @@ Missing executable, explicit denial, nonzero UID, timeout and ambiguous failures
 
 11. Preview a report, cancel, then open the chooser and select DroidCommand-AI. Compare received text with the preview and verify no model or root request starts. Repeat with missing readings. Cross-app validation pending.
 
+12. Verify Copy report is explicit and copies only the preview. Test paste and category review with DroidCommand-AI PR #513 on a spare phone. Clear the clipboard afterward.
+
 The module scan uses a fixed command, a 20-second wait and a 4096-byte output limit. It validates a framed list with restricted folder names. The UID test and module listing are independent observations. Provider identity and loaded state remain unknown. Physical testing is pending.
 
 ## System Center roadmap (planned)
