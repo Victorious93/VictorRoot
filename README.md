@@ -32,6 +32,12 @@ Use **Save health scan** to keep the displayed readings, kernel and patch date. 
 
 Select a date to compare against the current scan. Missing readings are marked **Cannot compare**. Newly listed or missing folders describe visibility changes only. Partial scans cannot establish a change. Clearing the live module list leaves saved scans intact. Use **Clear module history** or **Clear health history** to delete the corresponding saved data.
 
+## Review and share a diagnostic report
+
+Local review uses fixed rules for battery level (20% or less), thermal stress, Android's low-memory flag, app storage below 1 GiB and SELinux mode. These are prompts to investigate. They cannot establish the cause of a problem or certify device health.
+
+**Preview diagnostic report** shows the UTC scan time, five broad categories and applicable suggestions. No device identifiers, exact capacities, manager or module names, root results, logs or history are included. Cancel to keep it local. **Choose app** opens Android sharing. The selected recipient gets the previewed text and controls how it is used. DroidCommand-AI's shared text entry point is a display-only preview. Sharing does not request an AI analysis or run repairs.
+
 ## Build and test
 
 Use JDK 17, Gradle 9.8.2 and Android SDK platform 37 with build tools 37.0.0. Set ANDROID_HOME to the SDK directory. From the repository root run

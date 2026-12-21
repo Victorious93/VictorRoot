@@ -11,6 +11,7 @@ An offline Android dashboard for rooted and root-curious devices. It reports whi
 | Piece | File | Role |
 |---|---|---|
 | History | `History.kt`, `HistoryPanel.kt` | Separate, manual health and complete module baselines. Five each in noBackupFilesDir. Serialized IO and atomic replacement. No manager versions, UID results or raw commands stored. |
+| Local review | `Review.kt`, `ReviewPanel.kt` | Fixed suggestions and previewed text sharing. Only scan time and predefined categories cross the boundary. |
 | Diagnostics | `app/src/main/kotlin/Diagnostics.kt` | Unprivileged SELinux status and a separately requested module folder snapshot. No privileged scan on resume. |
 | System health | `app/src/main/kotlin/SystemHealth.kt` | Independent Android readings on the scan worker. Unit coverage in `SystemHealthTest.kt`. Device verification pending. |
 | Manager list and scan logic | `app/src/main/kotlin/Inventory.kt` | Known package IDs, `Status` (`Visible`, `Unseen`, `Restricted`), `inventory(lookup)` which isolates `SecurityException` per package |
@@ -55,6 +56,8 @@ Missing executable, explicit denial, nonzero UID, timeout and ambiguous failures
 9. Deny the module request and check that no empty inventory is claimed. Grant once on a spare device, compare marker files, clear the list, rotate and resume. Neither privileged action should repeat.
 
 10. Save health and module scans independently. Restart, select an older scan and check that history opens without su. Confirm a partial module scan cannot produce removal claims. Cancel deletion, then delete one history and verify the other survives restart. Device validation pending.
+
+11. Preview a report, cancel, then open the chooser and select DroidCommand-AI. Compare received text with the preview and verify no model or root request starts. Repeat with missing readings. Cross-app validation pending.
 
 The module scan uses a fixed command, a 20-second wait and a 4096-byte output limit. It validates a framed list with restricted folder names. The UID test and module listing are independent observations. Provider identity and loaded state remain unknown. Physical testing is pending.
 
