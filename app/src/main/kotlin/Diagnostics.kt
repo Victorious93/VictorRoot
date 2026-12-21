@@ -89,3 +89,29 @@ internal fun selinuxMode(start: () -> Process = {
 }): String? = probe(2, 64, start)?.trim()?.takeIf {
     it == "Enforcing" || it == "Permissive" || it == "Disabled"
 }
+
+internal enum class ClientFamily(val label: String) {
+    MAGISK("MagiskSU"),
+    KERNEL("KernelSU family · includes KernelSU Next"),
+    APATCH("APatch"),
+    UNKNOWN("Unrecognized version response"),
+    UNAVAILABLE("Version check unavailable")
+}
+
+// The executable self-identifies. Never turn a version string into an access decision.
+internal fun clientFamily(response: String?): ClientFamily {
+    if (response == null) return ClientFamily.UNAVAILABLE
+    val line = response.removeSuffix("\n").removeSuffix("\r")
+    if (!Regex("[A-Za-z0-9._+() -]{1,96}:(MAGISKSU|KernelSU|APatch)").matches(line) ||
+        line.substringBefore(':').isBlank()) return ClientFamily.UNKNOWN
+    return when (line.substringAfter(':')) {
+        "MAGISKSU" -> ClientFamily.MAGISK
+        "KernelSU" -> ClientFamily.KERNEL
+        "APatch" -> ClientFamily.APATCH
+        else -> ClientFamily.UNKNOWN
+    }
+}
+
+internal fun checkClient(start: () -> Process = {
+    ProcessBuilder("su", "-v").redirectErrorStream(true).start()
+}): ClientFamily = clientFamily(probe(5, 128, start))

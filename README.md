@@ -16,9 +16,17 @@ Each scan checks SELinux with unprivileged `/system/bin/getenforce` and refreshe
 
 ## Check root access
 
-Only **Check root access** runs `su -c "/system/bin/id -u"`. A provider may display a prompt or apply a saved policy. Choose a one-time grant when available. VictorRoot closes the child process after the check and stores no grant or history. Provider policies may persist separately.
+Only **Check root access** runs `su -c "/system/bin/id -u"`. A provider may display a prompt or apply a saved policy. Choose a one-time grant when available. VictorRoot closes the child process after the check and stores no grant. The optional activity log can record the outcome. Provider policies may persist separately.
 
 A successful result requires exit code zero and only UID 0 in the trimmed output. This is evidence for that one command. It cannot authenticate a provider, identify which manager answered, or predict future access. The app does not install modules, manage other apps' grants or modify boot images.
+
+## Identify the superuser client
+
+**Check client family** explicitly runs `su -v` with a five-second wait. A manager may prompt. VictorRoot recognizes version suffixes from [Magisk](https://github.com/topjohnwu/Magisk/blob/master/native/src/core/su/su.cpp), [KernelSU](https://github.com/tiann/KernelSU/blob/main/userspace/ksud/src/su.rs), [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next/blob/dev/userspace/ksud/src/su.rs) and [APatch](https://github.com/bmax121/APatch/blob/main/apd/src/apd.rs). Both KernelSU variants can report the same family. An unavailable or unfamiliar response stays unverified. This does not authenticate the executable, establish root access or authorize module changes.
+
+## Local activity
+
+Enable logging on the dashboard to keep the latest 40 events in private app preferences. Only timestamps and predefined event codes are stored. These cover completed dashboard scans, check requests and outcomes, report previews, clipboard copies and sharing attempts. A request may have no outcome if interrupted. A launch cannot establish delivery or model execution. The log does not track external manager prompts, contain report content or appear in shared reports. Clear it while keeping logging enabled, or disable logging to erase it. Saved snapshots are independent.
 
 ## Inspect module folders
 

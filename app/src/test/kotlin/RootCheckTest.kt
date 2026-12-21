@@ -86,4 +86,29 @@ class RootCheckTest {
         assertNull(selinuxMode { Stub("unknown", expectedSeconds = 2) })
         assertNull(selinuxMode { throw IOException() })
     }
+
+    @Test fun clientProbeRecognizesOnlyKnownSingleLineResponses() {
+        assertEquals(ClientFamily.MAGISK, checkClient { Stub("29.0:MAGISKSU\n", expectedSeconds = 5) })
+        assertEquals(ClientFamily.KERNEL, clientFamily("v1.0.2:KernelSU"))
+        assertEquals(ClientFamily.APATCH, clientFamily("11000:APatch\r\n"))
+        for (raw in listOf("KernelSU", "warning\nv1:KernelSU", ":APatch", "v1:APatch:MAGISKSU", "v1:other")) {
+            assertEquals(ClientFamily.UNKNOWN, clientFamily(raw))
+        }
+        assertEquals(ClientFamily.UNAVAILABLE, checkClient { Stub("v1:KernelSU", 1, expectedSeconds = 5) })
+        assertEquals(ClientFamily.UNAVAILABLE, checkClient { throw SecurityException() })
+        assertEquals(ClientFamily.UNAVAILABLE, checkClient { Stub("x".repeat(129), expectedSeconds = 5) })
+        val late = Stub("v1:KernelSU", running = true, expectedSeconds = 5)
+        assertEquals(ClientFamily.UNAVAILABLE, checkClient { late })
+        assertTrue(late.killed)
+    }
+
+    @Test fun logIsBoundedAndCannotRestoreUnknownLabels() {
+        val entries = (50L downTo 1L).map { LogEntry(it, Event.SCAN) }
+        val encoded = encodeEvents(entries)
+        assertEquals(entries.take(40), decodeEvents(encoded))
+        assertEquals(entries.take(40), decodeEvents("wrong\n0:secret\n-1:SCAN\n3:SCAN:extra\n" + encoded))
+        assertEquals(emptyList<LogEntry>(), decodeEvents(""))
+        assertEquals(Event.ROOT_OK, CheckResult.GRANTED.event())
+        assertTrue(CheckResult.entries.filterNot { it == CheckResult.GRANTED }.none { it.event() == Event.ROOT_OK })
+    }
 }

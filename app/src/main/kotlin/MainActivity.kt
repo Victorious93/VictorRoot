@@ -44,16 +44,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val log = ActivityLog.get(this)
         setContent {
             val results by produceState<Scan?>(null, generation) {
                 value = null
                 value = withContext(Dispatchers.IO) {
                     Scan(inventory(::lookup), systemHealth(applicationContext))
                 }
+                log.record(Event.SCAN)
             }
             MaterialTheme(colorScheme = darkColorScheme(primary = mint, background = Color(0xFF0B121B))) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Dashboard(results) { generation++ }
+                    Dashboard(results, log) { generation++ }
                 }
             }
         }
@@ -61,7 +63,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun Dashboard(results: Scan?, refresh: () -> Unit) {
+private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
     val type = MaterialTheme.typography
     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -69,7 +71,7 @@ private fun Dashboard(results: Scan?, refresh: () -> Unit) {
         Text("VictorRoot", style = type.headlineLarge, fontWeight = FontWeight.Bold)
         Column(Modifier.fillMaxWidth().background(Color(0xFF14332F), MaterialTheme.shapes.large)
             .padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            RootPanel()
+            RootPanel(log)
         }
         Text("System health", style = type.titleLarge)
         Text("Snapshot from Android at the last scan. Thermal stress reflects system reports, not a temperature reading.", color = muted)
@@ -82,7 +84,7 @@ private fun Dashboard(results: Scan?, refresh: () -> Unit) {
         OutlinedButton(onClick = refresh, enabled = results != null) {
             Text(if (results == null) "Scanning…" else "Scan again")
         }
-        results?.let { ReviewPanel(it.time, it.health) }
+        results?.let { ReviewPanel(it.time, it.health, log) }
         HistoryPanel(results?.let { scan ->
             Snapshot(scan.time, scan.health.associate { it.label to it.value } + mapOf(
                 "Kernel" to (System.getProperty("os.version")?.take(128)?.ifBlank { null } ?: "Unavailable"),
@@ -102,7 +104,9 @@ private fun Dashboard(results: Scan?, refresh: () -> Unit) {
             }
             HorizontalDivider(color = Color(0xFF273542))
         }
-        ModulePanel()
+        ClientPanel(log)
+        ModulePanel(log)
+        ActivityPanel(log)
         Text("Device", style = type.titleLarge)
         Text("${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
         Text("Security patch  ${Build.VERSION.SECURITY_PATCH}\nKernel  ${System.getProperty("os.version", "Unknown")}\nABI  ${Build.SUPPORTED_ABIS.joinToString()}", color = muted)
@@ -110,7 +114,7 @@ private fun Dashboard(results: Scan?, refresh: () -> Unit) {
 }
 
 @Composable
-private fun RootPanel() {
+private fun RootPanel(log: ActivityLog) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<CheckResult?>(null) }
@@ -121,10 +125,13 @@ private fun RootPanel() {
     Button(enabled = !busy, onClick = {
         if (!busy) {
             busy = true
+            log.record(Event.ROOT_REQUEST)
             result = null
             scope.launch {
                 try {
-                    result = runInterruptible(Dispatchers.IO) { checkRoot() }
+                    val outcome = runInterruptible(Dispatchers.IO) { checkRoot() }
+                    result = outcome
+                    log.record(outcome.event())
                 } finally {
                     busy = false
                 }
@@ -134,7 +141,7 @@ private fun RootPanel() {
 }
 
 @Composable
-private fun ModulePanel() {
+private fun ModulePanel(log: ActivityLog) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var scannedAt by remember { mutableLongStateOf(0L) }
@@ -145,11 +152,18 @@ private fun ModulePanel() {
     OutlinedButton(enabled = !busy, onClick = {
         if (!busy) {
             busy = true
+            log.record(Event.MODULE_REQUEST)
             attempted = true
             snapshot = null
             scope.launch {
                 try {
-                    snapshot = runInterruptible(Dispatchers.IO) { scanModules() }
+                    val observed = runInterruptible(Dispatchers.IO) { scanModules() }
+                    snapshot = observed
+                    log.record(when {
+                        observed == null -> Event.MODULE_UNKNOWN
+                        observed.incomplete -> Event.MODULE_PARTIAL
+                        else -> Event.MODULE_READ
+                    })
                     scannedAt = System.currentTimeMillis()
                 } finally {
                     busy = false

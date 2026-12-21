@@ -12,6 +12,7 @@ An offline Android dashboard for rooted and root-curious devices. It reports whi
 |---|---|---|
 | History | `History.kt`, `HistoryPanel.kt` | Separate, manual health and complete module baselines. Five each in noBackupFilesDir. Serialized IO and atomic replacement. No manager versions, UID results or raw commands stored. |
 | Local review | `Review.kt`, `ReviewPanel.kt` | Fixed suggestions and previewed text sharing. Only scan time and predefined categories cross the boundary. |
+| Client family and local activity | `Diagnostics.kt`, `ActivityPanel.kt`, `ActivityLog.kt` | Explicit version check, optional private event history. No access policy derived from family labels. |
 | Diagnostics | `app/src/main/kotlin/Diagnostics.kt` | Unprivileged SELinux status and a separately requested module folder snapshot. No privileged scan on resume. |
 | System health | `app/src/main/kotlin/SystemHealth.kt` | Independent Android readings on the scan worker. Unit coverage in `SystemHealthTest.kt`. Device verification pending. |
 | Manager list and scan logic | `app/src/main/kotlin/Inventory.kt` | Known package IDs, `Status` (`Visible`, `Unseen`, `Restricted`), `inventory(lookup)` which isolates `SecurityException` per package |
@@ -62,6 +63,9 @@ Missing executable, explicit denial, nonzero UID, timeout and ambiguous failures
 12. Verify Copy report is explicit and copies only the preview. Test paste and category review with DroidCommand-AI PR #513 on a spare phone. Clear the clipboard afterward.
 
 13. Verify Open in DroidCommand-AI leaves the preview open if the receiver is missing. With both apps installed, confirm the clipboard is unchanged and that revealing, continuing and selecting a GGUF model do not trigger generation. Verify only Explain locally starts inference.
+
+14. Confirm startup and resume never run su -v. Check a missing client, a denied request and each available family. KernelSU Next must remain a family-level result.
+15. Confirm logging is initially off. Enable it, run checks, reopen and inspect newest-first ordering. Verify cancellation of clear, clear while enabled and erase on disable. Confirm report previews exclude the log. Physical validation pending.
 
 The module scan uses a fixed command, a 20-second wait and a 4096-byte output limit. It validates a framed list with restricted folder names. The UID test and module listing are independent observations. Provider identity and loaded state remain unknown. Physical testing is pending.
 
