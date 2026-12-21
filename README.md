@@ -145,3 +145,9 @@ Choose KernelSU in Root installer. The running kernel release is compared with t
 With KernelSU selected on ARM64, inspect or recheck a boot image. VictorRoot scans only its kernel section for a Linux release banner and checks that section against its saved SHA-256. Raw and gzip scans are limited to 128 MiB of input and expanded data. Missing, conflicting or unreadable banners leave the result unresolved. A kernel-free init_boot image requires a separate matching boot image for this check.
 
 Inspect a module to compare the three build targets. A release difference between the image and the running phone is reported even if their target labels agree. The banner is an identification hint. Verify the complete image digest separately against a trusted reference. No installation or partition writes are performed.
+
+### Portable image backups
+
+After inspecting an image, select **Back up original and checksum**. Save the ZIP off the phone. VictorRoot reads the complete export back and compares its SHA-256 with what it wrote. The ZIP contains SHA256SUMS and original.img. After extracting both files on Ubuntu, run `sha256sum -c SHA256SUMS` in that directory.
+
+**Restore private copy from ZIP** reads the two entries, checks the image layout and digest, then stores the verified image inside VictorRoot. Use backups you trust and compare against an independent ROM checksum when available. This cannot recover a phone that fails to boot. Never flash the backup ZIP.

@@ -40,7 +40,7 @@ internal fun Installer() {
         .sortedByDescending { it.lastModified() }.map { it.name.removePrefix("stock-").removeSuffix(".img") }
     LaunchedEffect(Unit) { stored = withContext(Dispatchers.IO) { refreshList() } }
 
-    fun runTask(exporting: Boolean = false, compared: (() -> StockImage?)? = null, task: () -> StockImage?) {
+    fun runTask(restoring: Boolean = false, exporting: Boolean = false, compared: (() -> StockImage?)? = null, task: () -> StockImage?) {
         if (busy) return
         busy = true
         candidate = null
@@ -52,7 +52,7 @@ internal fun Installer() {
                 current = runInterruptible(Dispatchers.IO) { task() }
                 if (current?.digest != currentDigest) reference = ""
                 candidate = compared?.invoke()
-                status = if (exporting) "Export verified by reading back the saved file." else if (current == null) "Private copy deleted." else "Image read and checksum verified."
+                status = if (restoring) "Private copy verified against the included checksum. Confirm the original source separately." else if (exporting) "Export verified by reading back the saved file." else if (current == null) "Private copy deleted." else "Image read and checksum verified."
                 stored = withContext(Dispatchers.IO) { refreshList() }
             } catch (e: PatchProblem) {
                 status = e.message ?: "Engine failed."
@@ -62,7 +62,7 @@ internal fun Installer() {
                 status = "Operation canceled."
                 throw e
             } catch (_: IllegalArgumentException) {
-                status = "Invalid, incomplete or unsupported image, checksum mismatch, or larger than 512 MiB."
+                status = if (restoring) "Invalid VictorRoot backup or checksum mismatch." else "Invalid, incomplete or unsupported image, checksum mismatch, or larger than 512 MiB."
             } catch (_: IOException) {
                 status = "Could not access image. Check the file and free space."
             } catch (_: UnsupportedOperationException) {
@@ -144,6 +144,26 @@ internal fun Installer() {
                 { resolver.openInputStream(uri) ?: throw IOException() })
         }
     }
+    val backupPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        val digest = pending
+        pending = null
+        if (uri != null && digest != null) runTask(exporting = true) {
+            val resolver = context.contentResolver
+            ImageBackup.export(dir, digest,
+                { resolver.openOutputStream(uri, "wt") ?: throw IOException() },
+                { resolver.openInputStream(uri) ?: throw IOException() })
+        }
+    }
+
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runTask(restoring = true) {
+            context.contentResolver.openInputStream(uri)?.use { ImageBackup.restore(dir, it) }
+                ?: throw IOException()
+        }
+    }
+
     val patchPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
@@ -243,6 +263,11 @@ internal fun Installer() {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             TextButton(onClick = { work?.cancel() }) { Text("Cancel operation") }
         }
+        Text("VictorRoot backup", style = MaterialTheme.typography.titleMedium)
+        OutlinedButton(enabled = !busy, onClick = { restorePicker.launch(arrayOf("*/*")) }) {
+            Text("Restore private copy from ZIP")
+        }
+        Text("Use your own VictorRoot backup. This only restores a file inside the app. The included checksum cannot prove authenticity.")
         Text("Raw image", style = MaterialTheme.typography.titleMedium)
         Button(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) {
             Text("Inspect and keep private copy")
@@ -298,6 +323,10 @@ internal fun Installer() {
                 pending = image.digest
                 exportPicker.launch("original-${image.digest.take(12)}.img")
             }) { Text("Export original image") }
+            OutlinedButton(enabled = !busy, onClick = {
+                pending = image.digest
+                backupPicker.launch("victorroot-${image.digest.take(12)}.zip")
+            }) { Text("Back up original and checksum") }
             Text("Choose trusted offline storage. Keep a separate copy off the phone. An interrupted export may be incomplete.")
             OutlinedButton(enabled = !busy, onClick = {
                 pending = image.digest
