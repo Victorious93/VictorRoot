@@ -133,3 +133,9 @@ bash tools/sign-test-apk.sh "$HOME/Downloads/VictorRoot-0.5.0-debug.apk" "$HOME/
 ```
 
 Install the local APK. Moving from a differently signed CI build requires removing the old installation once, which erases private app data. Export important originals first. Subsequent updates need the same key, package ID and a compatible version code. Never sign a third-party APK because it claims the same package name.
+
+## KernelSU-V module check
+
+Choose KernelSU in Root installer. The running kernel release is compared with the [fork’s build matrix](https://github.com/Victorious93/KernelSU-V/blob/aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15/.github/workflows/build-lkm.yml). Android version alone cannot select a module. If the kernel omits the Android tag or the required 6.18 generation, the result stays unresolved.
+
+**Inspect KernelSU-V module** reads an uncompressed ARM64 kernelsu.ko up to 16 MiB. It compares the ELF module's vermagic with the running phone, independently of any saved boot image. A shared target cannot establish provenance, signatures, symbol compatibility or bootability. The check never loads or saves the module. Installation remains pending.
