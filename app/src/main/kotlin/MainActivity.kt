@@ -80,7 +80,7 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween) {
             Text("VictorRoot", style = type.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("v0.4.0", color = mint, style = type.labelLarge)
+            Text("v${BuildConfig.VERSION_NAME}", color = mint, style = type.labelLarge)
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             FilterChip(selected = !install, onClick = { install = false }, label = { Text("System Center") })

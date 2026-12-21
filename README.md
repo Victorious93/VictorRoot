@@ -111,3 +111,25 @@ The separate ARM64 preview uses [Magisk-V at abfc69364d5b](https://github.com/Vi
 The engine runs without su, keeps verity and encryption flags enabled, and never writes a partition. The output must have a recognized Magisk ramdisk, matching kernel hash and layout, fit within the source file size and pass export readback. **Do not flash preview output.** The manager signing relationship, physical ARM64 execution and boot compatibility with the Nord’s exact Project Infinity X build remain unverified.
 
 From a clean checkout on Linux with Android SDK, JDK 17, Python 3, Rust and Gradle as in CI, run `bash tools/build-magisk-v.sh`, then `gradle -PmagiskPreview=true :app:assembleDebug`. The preview bundles the pinned fork's native tools and scripts under its [GPLv3 license](https://github.com/Victorious93/Magisk-V/blob/abfc69364d5b8b9ea39c4cd2f0b3e13c534bc3d6/LICENSE), included under assets/magisk-v. Its complete source and submodule references are at the pinned link above. The standard APK does not include these components.
+
+## 0.5.0 · Check the source image
+
+Enter the SHA-256 for the exact unmodified raw partition if you have an independent reference. A ZIP or payload.bin digest covers different bytes. A missing reference is shown as unchecked. Invalid input or a mismatch disables the Magisk-V preview. The reference stays in memory. Changing methods or the OTA partition clears the previous comparison. The preview checks available private storage before creating its workspace. Its estimate of six image lengths plus 128 MiB cannot guarantee sufficient space for every compressed image or external destination.
+
+## Keep a test signing identity on Ubuntu
+
+CI runners use temporary signing keys. Use a dedicated local key for repeat installs of trusted VictorRoot test APKs. The helper accepts signed, debuggable VictorRoot packages. Check the source and published SHA-256 yourself before signing. Anyone with the key and password can sign an update. Never use this test key for production or grant it permanent superuser access.
+
+Use JDK 17, Bash, GNU coreutils and Android SDK build tools 37.0.0. Set ANDROID_HOME to the SDK directory. Run from a trusted checkout. Initialize once and enter the same new password at all three prompts.
+
+```bash
+bash tools/sign-test-apk.sh init
+```
+
+Back up the private directory printed by the helper and keep its password separately. For each new build, including the first, use a new output filename.
+
+```bash
+bash tools/sign-test-apk.sh "$HOME/Downloads/VictorRoot-0.5.0-debug.apk" "$HOME/Downloads/VictorRoot-0.5.0-local.apk"
+```
+
+Install the local APK. Moving from a differently signed CI build requires removing the old installation once, which erases private app data. Export important originals first. Subsequent updates need the same key, package ID and a compatible version code. Never sign a third-party APK because it claims the same package name.

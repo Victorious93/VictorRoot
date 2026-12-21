@@ -8,3 +8,6 @@ local.properties
 *.apk
 
 app/build-engine/
+*.p12
+*.pfx
+*.idsig
