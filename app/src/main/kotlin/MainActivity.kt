@@ -105,7 +105,7 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
             HorizontalDivider(color = Color(0xFF273542))
         }
         ClientPanel(log)
-        ModulePanel(log)
+        ModulePanel(log, results?.managers)
         ActivityPanel(log)
         Text("Device", style = type.titleLarge)
         Text("${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
@@ -141,7 +141,7 @@ private fun RootPanel(log: ActivityLog) {
 }
 
 @Composable
-private fun ModulePanel(log: ActivityLog) {
+private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var scannedAt by remember { mutableLongStateOf(0L) }
@@ -183,5 +183,7 @@ private fun ModulePanel(log: ActivityLog) {
         }
         attempted -> Text("Module access unverified. Permission, timeout or an unavailable folder may prevent a scan.")
     }
-    HistoryPanel(last?.let { moduleSnapshot(scannedAt, it) }, modules = true)
+    val observed = last?.let { moduleSnapshot(scannedAt, it) }
+    HistoryPanel(observed, modules = true)
+    ModulePlanPanel(observed, managers, log)
 }

@@ -34,6 +34,15 @@ Enable logging on the dashboard to keep the latest 40 events in private app pref
 
 Unsaved results stay on the current screen until cleared, rescanned or the activity is recreated. Returning to the app never repeats a privileged scan.
 
+## Plan a module change and check restoration
+
+1. Run **Scan modules with root**. Within two minutes, choose one module from a complete list with no pending removals. Save the plan to retain the original folder names and markers in private, backup-excluded storage across restarts.
+2. Open the trusted manager you use. The shortcuts only launch visible manager apps. Check the module identity and make the single toggle yourself. VictorRoot sends no command or module name to the manager.
+3. Return and tap **Verify markers with root**. This requests a separate fresh scan. The target must match and every other listed folder and marker must agree with the baseline.
+4. To undo, select **Plan restoration**, reverse the toggle in the manager and verify again. **Forget recovery plan** removes only the local record. Clearing snapshot history does not delete this plan.
+
+A marker comparison cannot detect replacement of a module with the same folder name, confirm activation or recover a device that fails to boot. Keep a separate device recovery method. This is not a backup of module files.
+
 ## Compare saved scans
 
 Use **Save health scan** to keep the displayed readings, kernel and patch date. **Save module scan** separately stores folder names and markers from a complete scan. Neither action starts a scan. Each history keeps five manually saved snapshots in private, backup-excluded storage. Saved entries can be viewed after reopening the app without another root request.

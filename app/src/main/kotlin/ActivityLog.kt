@@ -21,6 +21,10 @@ internal enum class Event(val title: String) {
     DIRECT("DroidCommand preview launch requested"),
     BLOCKED("Report launch unavailable"),
     CHOOSER("Share chooser requested"),
+    PLAN_SAVED("Recovery plan saved"),
+    PLAN_CLEARED("Recovery plan forgotten"),
+    MARKER_MATCH("Module markers matched the plan"),
+    MARKER_UNCONFIRMED("Module markers unconfirmed"),
     COPIED("Report copied")
 }
 
