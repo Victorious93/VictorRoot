@@ -112,6 +112,11 @@ Prioritize the diagnostic workflow inspired by [ObsidianBox Modern](https://gith
 4. **Installation pending.** Support documented unlocked-device paths with a separate PC or second-phone host where necessary. Require user-confirmed target, explicit approval and tested recovery. No unattended unlock or flash.
 5. **Superuser pending.** Provider builds must authorize VictorRoot as the manager through supported integration. Bind requests to actual caller identity, default to deny, support one-time and timed permissions, revocation and decision logs. The current UID check does not confer authority over other apps.
 
+## 0.4.0 · Offline image review
+
+The installer hashes the file and both unpadded payloads in a single streaming pass. Revalidation checks the content-addressed private original. Export reopens the saved document and compares every digest and size before reporting success. External files may remain after cancellation. The app never deletes an external document.
+
+Synthetic tests cover short reads, legacy 2 KiB pages, padding, changed targets, layout mismatches, corrupted originals and incorrect readback. On the Nord, test cancellation and a write-only destination before trusting any export. Hardware and provider integration remain pending. Do not infer bootability from a payload difference.
 ## Full OTA image import
 
 In **Root installer**, choose the method and the partition confirmed for your exact ROM build. Select a full OTA ZIP with a top-level payload.bin, or the payload file itself. APatch offers boot only. A raw image remains an alternative. Files are read on the phone without a root request. Keep the installer open and allow space for two partition images.

@@ -15,7 +15,9 @@ internal enum class RootMethod(val label: String, val requirement: String) {
     APATCH("APatch", "Select the original boot.img containing the kernel. Never use init_boot. Architecture and kernel symbol support still require separate checks.")
 }
 
-internal data class StockImage(val version: Int, val kernel: Long, val ramdisk: Long, val bytes: Long, val digest: String) {
+internal data class StockImage(val version: Int, val kernel: Long, val ramdisk: Long, val bytes: Long, val digest: String,
+    val page: Long, val kernelHash: String?, val ramdiskHash: String?
+) {
     fun assessment(method: RootMethod): String = when {
         method == RootMethod.APATCH && kernel == 0L -> "Blocked · APatch needs a kernel-bearing boot.img."
         method != RootMethod.APATCH && ramdisk == 0L -> "Blocked · No ramdisk here. Check whether the stock firmware has a separate init_boot image."
@@ -31,19 +33,15 @@ internal object StockStore {
         val hash = MessageDigest.getInstance("SHA-256")
         val block = ByteArray(65536)
         val header = ByteArray(4096)
-        var total = 0L
-        while (true) {
+        var filled = 0
+        while (filled < header.size) {
             if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException()
-            val n = input.read(block)
-            if (n < 0) break
-            require(n > 0 && total + n <= MAX) { "Unreadable image or larger than 512 MiB." }
-            if (total < header.size) block.copyInto(header, total.toInt(), 0, minOf(n, header.size - total.toInt()))
-            total += n
-            hash.update(block, 0, n)
-            copy?.write(block, 0, n)
+            val n = input.read(header, filled, header.size - filled)
+            require(n > 0) { "Short header." }
+            filled += n
         }
-        require(total >= 4096 && header.copyOf(8).contentEquals("ANDROID!".toByteArray())) {
-            "Expected a raw Android boot image. Archives, vendor_boot and other formats are unsupported."
+        require(header.copyOf(8).contentEquals("ANDROID!".toByteArray())) {
+            "Expected a raw Android boot image."
         }
         val buffer = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
         fun field(offset: Int) = buffer.getInt(offset).toLong() and 0xffffffffL
@@ -63,8 +61,50 @@ internal object StockStore {
         if (version in 1..2) needed += padded(field(1632))
         if (version == 2) needed += padded(field(1648))
         if (version == 4) needed += field(1580)
+        require(needed <= MAX)
+        val kernelDigest = MessageDigest.getInstance("SHA-256")
+        val ramdiskDigest = MessageDigest.getInstance("SHA-256")
+        var total = 0L
+        fun consume(bytes: ByteArray, n: Int) {
+            require(n > 0 && total + n <= MAX)
+            fun section(start: Long, size: Long, target: MessageDigest) {
+                val from = maxOf(total, start)
+                val until = minOf(total + n, start + size)
+                if (until > from) target.update(bytes, (from - total).toInt(), (until - from).toInt())
+            }
+            section(page, kernel, kernelDigest)
+            section(page + padded(kernel), ramdisk, ramdiskDigest)
+            hash.update(bytes, 0, n)
+            copy?.write(bytes, 0, n)
+            total += n
+        }
+        // A legacy 2 KiB page can place part of the kernel inside this first buffer.
+        consume(header, header.size)
+        while (true) {
+            if (Thread.currentThread().isInterrupted) throw java.io.InterruptedIOException()
+            val n = input.read(block)
+            if (n < 0) break
+            consume(block, n)
+        }
         require(total >= needed) { "Truncated boot image." }
-        return StockImage(version, kernel, ramdisk, total, hash.digest().joinToString("") { "%02x".format(it) })
+        fun MessageDigest.hex() = digest().joinToString("") { "%02x".format(it) }
+        return StockImage(version, kernel, ramdisk, total, hash.hex(), page,
+            if (kernel > 0) kernelDigest.hex() else null,
+            if (ramdisk > 0) ramdiskDigest.hex() else null)
+    }
+
+    @Synchronized
+    fun recheck(dir: File, digest: String): StockImage =
+        storedImage(dir, digest).inputStream().use { inspect(it) }.also { require(it.digest == digest) }
+
+    @Synchronized
+    fun export(dir: File, digest: String, open: () -> OutputStream, read: () -> InputStream): StockImage {
+        val expected = recheck(dir, digest)
+        open().use { out ->
+            storedImage(dir, digest).inputStream().use { require(inspect(it, out) == expected) }
+        }
+        require(read().use { inspect(it) } == expected)
+        return expected
     }
 
     @Synchronized
@@ -95,4 +135,26 @@ internal fun nordTarget(model: String, device: String): Boolean =
 internal fun storedImage(dir: File, digest: String): File {
     require(digest.matches(Regex("[0-9a-f]{64}")))
     return File(dir, "stock-$digest.img")
+}
+
+internal enum class Difference(val message: String) {
+    SAME("Identical files. No new patch detected."),
+    LAYOUT("Header, page size or partition layout differs. Check the image pair."),
+    NO_TARGET("The required payload is absent for this method."),
+    OTHER("An unexpected payload changed. Review both images."),
+    UNCHANGED("The target payload is unchanged despite other file differences."),
+    TARGET("The expected payload changed. This does not establish patch validity or bootability.")
+}
+
+internal fun compareImages(stock: StockImage, candidate: StockImage, method: RootMethod): Difference {
+    if (stock.digest == candidate.digest) return Difference.SAME
+    if (stock.version != candidate.version || stock.page != candidate.page ||
+        (stock.kernel == 0L) != (candidate.kernel == 0L) ||
+        (stock.ramdisk == 0L) != (candidate.ramdisk == 0L)) return Difference.LAYOUT
+    val kernelTarget = method == RootMethod.APATCH
+    if ((if (kernelTarget) stock.kernel else stock.ramdisk) == 0L) return Difference.NO_TARGET
+    val kernelChanged = stock.kernelHash != candidate.kernelHash
+    val ramdiskChanged = stock.ramdiskHash != candidate.ramdiskHash
+    if (if (kernelTarget) ramdiskChanged else kernelChanged) return Difference.OTHER
+    return if (kernelChanged || ramdiskChanged) Difference.TARGET else Difference.UNCHANGED
 }

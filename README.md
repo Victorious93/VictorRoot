@@ -88,6 +88,14 @@ Swipe the top row to reach Access, Health, Managers, Modules, Activity and Devic
 
 Health includes battery temperature, bootloader lock, Verified Boot color and active slot when Android exposes them. The battery sensor and overall thermal stress measure different things. Boot properties are local observations and cannot attest to device integrity. Missing or unexpected values remain unavailable. Saving a health baseline includes these readings. The shared summary still omits them.
 
+## 0.4.0 · Preserve and compare images
+
+1. In Root installer, inspect an unmodified raw image from the exact installed firmware, or recheck a private copy. VictorRoot cannot establish the source or authenticity of that image.
+2. Select **Export original image** and choose a trusted destination outside app storage. Wait for readback verification. Keep a second copy off the phone before clearing app data. A failed or interrupted export may leave a partial document.
+3. Choose the method, then **Compare a patched image**. Select a separate raw image produced elsewhere. VictorRoot reads that file without retaining it. The comparison looks for ramdisk changes for Magisk and KernelSU LKM, or kernel changes for APatch. It flags unexpected changes and layout differences.
+
+A matching change pattern is only an observation. It cannot prove which program modified an image, that it will boot, or that it fits a particular partition. This version never patches or flashes an image.
+
 ## Full OTA image import
 
 In **Root installer**, choose the method and the partition confirmed for your exact ROM build. Select a full OTA ZIP with a top-level payload.bin, or the payload file itself. APatch offers boot only. A raw image remains an alternative. Files are read on the phone without a root request. Keep the installer open and allow space for two partition images.

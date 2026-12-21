@@ -60,4 +60,55 @@ class InstallImageTest {
         assertTrue(nordTarget("unknown", "avicii"))
         assertFalse(nordTarget("Nord 2 5G", "denniz"))
     }
+    @Test fun comparesPayloadsInsteadOfTrustingFileChanges() {
+        fun read(bytes: ByteArray) = StockStore.inspect(bytes.inputStream())
+        val original = read(image(4))
+        val kernel = read(image(4).also { it[4096] = 9 })
+        val ramdisk = read(image(4).also { it[8192] = 7 })
+        val both = read(image(4).also { it[4096] = 9; it[8192] = 7 })
+        for (method in RootMethod.entries) {
+            val ap = method == RootMethod.APATCH
+            assertEquals(Difference.SAME, compareImages(original, original, method))
+            assertEquals(Difference.LAYOUT, compareImages(original, read(image(3)), method))
+            assertEquals(Difference.OTHER, compareImages(original, both, method))
+            assertEquals(Difference.TARGET, compareImages(original, if (ap) kernel else ramdisk, method))
+            assertEquals(Difference.OTHER, compareImages(original, if (ap) ramdisk else kernel, method))
+            assertEquals(Difference.UNCHANGED, compareImages(original, read(image(4) + 1.toByte()), method))
+        }
+        val init = image(4, kernel = 0)
+        assertEquals(Difference.NO_TARGET, compareImages(read(init), read(init + 1.toByte()), RootMethod.APATCH))
+    }
+
+    @Test fun hashesUnalignedLegacyPayloadsAcrossShortReads() {
+        val bytes = image(0)
+        val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        buf.putInt(36, 2048)
+        buf.putInt(8, 2049)
+        fun read() = StockStore.inspect(object : java.io.ByteArrayInputStream(bytes) {
+            override fun read(b: ByteArray, off: Int, len: Int) = super.read(b, off, minOf(17, len))
+        })
+        val first = read()
+        bytes[2048] = 5
+        val second = read()
+        assertNotEquals(first.kernelHash, second.kernelHash)
+        bytes[4097] = 4
+        assertEquals(second.kernelHash, read().kernelHash)
+        bytes[6144] = 6
+        assertNotEquals(first.ramdiskHash, read().ramdiskHash)
+    }
+
+    @Test fun exportChecksSourceAndDestination(@TempDir dir: File) {
+        val bytes = image(4)
+        val stock = StockStore.stage(dir, bytes.inputStream())
+        val out = java.io.ByteArrayOutputStream()
+        StockStore.export(dir, stock.digest, { out }, { out.toByteArray().inputStream() })
+        assertArrayEquals(bytes, out.toByteArray())
+        assertThrows(IllegalArgumentException::class.java) {
+            StockStore.export(dir, stock.digest, { java.io.ByteArrayOutputStream() }, { image(3).inputStream() })
+        }
+        storedImage(dir, stock.digest).writeBytes(image(3))
+        assertThrows(IllegalArgumentException::class.java) {
+            StockStore.export(dir, stock.digest, { error("must not open") }, { error("must not read") })
+        }
+    }
 }
