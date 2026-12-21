@@ -10,11 +10,54 @@ An offline Android dashboard for the Victorious Framework. VictorRoot inventorie
 
 VictorRoot checks common IDs for Magisk, KernelSU, KernelSU Next, APatch, SukiSU Nova and Shizuku. Shizuku can run through ADB. Multiple matches are shown independently. The scan runs on resume or when you tap Scan again. Results stay in memory.
 
+## System health
+
+Each scan checks SELinux with unprivileged `/system/bin/getenforce` and refreshes battery level and charging state, system RAM, space on the app’s storage volume and Android’s thermal status (Android 10+). These readings stay in memory unless you save them. A blocked or missing reading says nothing about device health. Scanning never requests root.
+
 ## Check root access
 
-Only **Check root access** runs `su -c "/system/bin/id -u"`. A provider may display a prompt or apply a saved policy. Choose a one-time grant when available. VictorRoot closes the child process after the check and stores no grant or history. Provider policies may persist separately.
+Only **Check root access** runs `su -c "/system/bin/id -u"`. A provider may display a prompt or apply a saved policy. Choose a one-time grant when available. VictorRoot closes the child process after the check and stores no grant. The optional activity log can record the outcome. Provider policies may persist separately.
 
 A successful result requires exit code zero and only UID 0 in the trimmed output. This is evidence for that one command. It cannot authenticate a provider, identify which manager answered, or predict future access. The app does not install modules, manage other apps' grants or modify boot images.
+
+## Identify the superuser client
+
+**Check client family** explicitly runs `su -v` with a five-second wait. A manager may prompt. VictorRoot recognizes version suffixes from [Magisk](https://github.com/topjohnwu/Magisk/blob/master/native/src/core/su/su.cpp), [KernelSU](https://github.com/tiann/KernelSU/blob/main/userspace/ksud/src/su.rs), [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next/blob/dev/userspace/ksud/src/su.rs) and [APatch](https://github.com/bmax121/APatch/blob/main/apd/src/apd.rs). Both KernelSU variants can report the same family. An unavailable or unfamiliar response stays unverified. This does not authenticate the executable, establish root access or authorize module changes.
+
+## Local activity
+
+Enable logging on the dashboard to keep the latest 40 events in private app preferences. Only timestamps and predefined event codes are stored. These cover completed dashboard scans, check requests and outcomes, report previews, clipboard copies and sharing attempts. A request may have no outcome if interrupted. A launch cannot establish delivery or model execution. The log does not track external manager prompts, contain report content or appear in shared reports. Clear it while keeping logging enabled, or disable logging to erase it. Saved snapshots are independent.
+
+## Inspect module folders
+
+**Scan modules with root** makes a separate, optional superuser request. Choose a one-time grant where supported. The fixed scan checks UID 0, reads up to 32 non-hidden directory entries under `/data/adb/modules` and checks for `disable` and `remove` files. It skips symbolic links and does not run module scripts. The list cannot confirm which manager provided access or which modules loaded. A failed scan leaves access unverified.
+
+Unsaved results stay on the current screen until cleared, rescanned or the activity is recreated. Returning to the app never repeats a privileged scan.
+
+## Plan a module change and check restoration
+
+1. Run **Scan modules with root**. Within two minutes, choose one module from a complete list with no pending removals. Save the plan to retain the original folder names and markers in private, backup-excluded storage across restarts.
+2. Open the trusted manager you use. The shortcuts only launch visible manager apps. Check the module identity and make the single toggle yourself. VictorRoot sends no command or module name to the manager.
+3. Return and tap **Verify markers with root**. This requests a separate fresh scan. The target must match and every other listed folder and marker must agree with the baseline.
+4. To undo, select **Plan restoration**, reverse the toggle in the manager and verify again. **Forget recovery plan** removes only the local record. Clearing snapshot history does not delete this plan.
+
+A marker comparison cannot detect replacement of a module with the same folder name, confirm activation or recover a device that fails to boot. Keep a separate device recovery method. This is not a backup of module files.
+
+## Compare saved scans
+
+Use **Save health scan** to keep the displayed readings, kernel and patch date. **Save module scan** separately stores folder names and markers from a complete scan. Neither action starts a scan. Each history keeps five manually saved snapshots in private, backup-excluded storage. Saved entries can be viewed after reopening the app without another root request.
+
+Select a date to compare against the current scan. Missing readings are marked **Cannot compare**. Newly listed or missing folders describe visibility changes only. Partial scans cannot establish a change. Clearing the live module list leaves saved scans intact. Use **Clear module history** or **Clear health history** to delete the corresponding saved data.
+
+## Review and share a diagnostic report
+
+Local review uses fixed rules for battery level (20% or less), thermal stress, Android's low-memory flag, app storage below 1 GiB and SELinux mode. These are prompts to investigate. They cannot establish the cause of a problem or certify device health.
+
+**Preview diagnostic report** shows the UTC scan time, five broad categories and applicable suggestions. No device identifiers, exact capacities, manager or module names, root results, logs or history are included. Cancel to keep it local. **Choose app** opens Android sharing. The selected recipient gets the previewed text and controls how it is used. DroidCommand-AI's shared text entry point is a display-only preview. Sharing does not request an AI analysis or run repairs.
+
+For a clipboard-free handoff, tap **Open in DroidCommand-AI**. This sends the previewed text to the installed Android component in `ai.droidcommand.app`. It does not authenticate the app's signing key. If unavailable, the preview stays open. In a compatible build, reveal the text, tap **Continue to local review**, select a GGUF model and tap **Explain locally**. The model receives only the five categories.
+
+For manual transfer, tap **Copy report**. The clipboard may retain this text. In DroidCommand-AI Chat options, select an imported GGUF model, open **Explain a VictorRoot report**, paste the report and review the categories before tapping **Explain locally**. Clear the clipboard after use. This is a manual handoff. Cross-app testing is pending.
 
 ## Build and test
 

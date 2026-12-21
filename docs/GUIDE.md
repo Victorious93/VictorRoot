@@ -6,13 +6,19 @@ Victorious Framework · keep this file current with every PR that changes scope,
 
 An offline Android dashboard for rooted and root-curious devices. It reports which root/privilege manager apps are visible in the current Android profile and basic device facts (model, Android/API level, security patch, kernel, ABIs). It is read-only.
 
-## Architecture (v0.2.0)
+## Architecture
 
 | Piece | File | Role |
 |---|---|---|
+| History | `History.kt`, `HistoryPanel.kt` | Separate, manual health and complete module baselines. Five each in noBackupFilesDir. Serialized IO and atomic replacement. No manager versions, UID results or raw commands stored. |
+| Local review | `Review.kt`, `ReviewPanel.kt` | Fixed suggestions and previewed text sharing. Only scan time and predefined categories cross the boundary. |
+| Client family and local activity | `Diagnostics.kt`, `ActivityPanel.kt`, `ActivityLog.kt` | Explicit version check, optional private event history. No access policy derived from family labels. |
+| Module recovery | `ModulePlan.kt`, `ModulePlanPanel.kt` | Single private recovery baseline. Owner switches one module in their manager. Explicit readback checks all markers independently of dashboard history. |
+| Diagnostics | `app/src/main/kotlin/Diagnostics.kt` | Unprivileged SELinux status and a separately requested module folder snapshot. No privileged scan on resume. |
+| System health | `app/src/main/kotlin/SystemHealth.kt` | Independent Android readings on the scan worker. Unit coverage in `SystemHealthTest.kt`. Device verification pending. |
 | Manager list and scan logic | `app/src/main/kotlin/Inventory.kt` | Known package IDs, `Status` (`Visible`, `Unseen`, `Restricted`), `inventory(lookup)` which isolates `SecurityException` per package |
 | Optional access check | `app/src/main/kotlin/RootCheck.kt` | Single fixed UID probe, bounded output, timed wait and process cleanup |
-| UI | `app/src/main/kotlin/MainActivity.kt` | Single Compose screen; rescans on every resume and on "Scan again"; results kept in memory only |
+| UI | `app/src/main/kotlin/MainActivity.kt` | Single Compose screen; rescans on every resume and on "Scan again"; live readings kept in memory unless explicitly saved |
 | Package visibility | `app/src/main/AndroidManifest.xml` | `<queries>` lists only the known manager IDs (no `QUERY_ALL_PACKAGES`) |
 | Tests | `app/src/test/kotlin/InventoryTest.kt` | JUnit 5: hidden packages stay unknown, denials are isolated, manifest queries only known IDs and declares no permissions |
 | CI | `.github/workflows/android.yml` | JDK 17, SDK package `platforms;android-37.0` / build tools 37.0.0, Gradle 9.8.2; runs unit tests and builds the debug APK, uploads it as an artifact |
@@ -33,7 +39,7 @@ An offline Android dashboard for rooted and root-curious devices. It reports whi
 
 ## Access check behavior
 
-Only the dedicated button starts the check. An interruptible worker waits up to 20 seconds for the su client. Leaving the composition cancels the worker. The response is limited to 512 bytes and raw output is never displayed or logged. The last outcome stays in memory on this screen. No access decision is reused.
+Only the dedicated button starts the check. An interruptible worker waits up to 20 seconds for the su client. Leaving the composition cancels the worker. The UID response is limited to 512 bytes and raw output is never displayed or logged. The last outcome stays in memory on this screen. No access decision is reused.
 
 Missing executable, explicit denial, nonzero UID, timeout and ambiguous failures cannot produce a successful check. Provider-specific messages may be reported as inconclusive. RootCheckTest uses simulated processes without invoking host su.
 
@@ -45,6 +51,26 @@ Missing executable, explicit denial, nonzero UID, timeout and ambiguous failures
 4. With su absent, tap Check root access and verify no success is reported.
 5. On a rooted test device, deny the prompt, then use the provider to allow one check. Confirm only a clean UID 0 response shows success.
 6. Leave a prompt unanswered and verify the button recovers. The provider may deny first. Rotating the screen must never start another request.
+
+7. Check battery and available memory against Android settings. Plug in power, tap Scan again and confirm the charging state refreshes without a root prompt. Verify the thermal fallback on Android 8–9 and the storage label on a second device.
+
+8. Compare SELinux with the device report. Confirm a missing executable shows Unavailable.
+9. Deny the module request and check that no empty inventory is claimed. Grant once on a spare device, compare marker files, clear the list, rotate and resume. Neither privileged action should repeat.
+
+10. Save health and module scans independently. Restart, select an older scan and check that history opens without su. Confirm a partial module scan cannot produce removal claims. Cancel deletion, then delete one history and verify the other survives restart. Device validation pending.
+
+11. Preview a report, cancel, then open the chooser and select DroidCommand-AI. Compare received text with the preview and verify no model or root request starts. Repeat with missing readings. Cross-app validation pending.
+
+12. Verify Copy report is explicit and copies only the preview. Test paste and category review with DroidCommand-AI PR #513 on a spare phone. Clear the clipboard afterward.
+
+13. Verify Open in DroidCommand-AI leaves the preview open if the receiver is missing. With both apps installed, confirm the clipboard is unchanged and that revealing, continuing and selecting a GGUF model do not trigger generation. Verify only Explain locally starts inference.
+
+14. Confirm startup and resume never run su -v. Check a missing client, a denied request and each available family. KernelSU Next must remain a family-level result.
+15. Confirm logging is initially off. Enable it, run checks, reopen and inspect newest-first ordering. Verify cancellation of clear, clear while enabled and erase on disable. Confirm report previews exclude the log. Physical validation pending.
+
+16. On a spare device with a recovery path, use a disposable test module to check both directions. Restart VictorRoot after planning and verify the baseline survives. Deny the verification request and check that no success is claimed. Confirm unrelated changes block a match. Restore in the manager, verify again and forget the plan. Device validation pending.
+
+The module scan uses a fixed command, a 20-second wait and a 4096-byte output limit. It validates a framed list with restricted folder names. The UID test and module listing are independent observations. Provider identity and loaded state remain unknown. Physical testing is pending.
 
 ## System Center roadmap (planned)
 
