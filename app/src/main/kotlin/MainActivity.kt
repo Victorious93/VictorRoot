@@ -55,7 +55,16 @@ class MainActivity : ComponentActivity() {
             }
             MaterialTheme(colorScheme = darkColorScheme(primary = mint, background = Color(0xFF0B121B))) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Dashboard(results, log) { generation++ }
+                    var install by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                    Column(Modifier.safeDrawingPadding()) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FilterChip(selected = !install, onClick = { install = false }, label = { Text("System Center") })
+                            FilterChip(selected = install, onClick = { install = true }, label = { Text("Root installer") })
+                        }
+                        Box(Modifier.weight(1f)) {
+                            if (install) Installer() else Dashboard(results, log) { generation++ }
+                        }
+                    }
                 }
             }
         }
@@ -65,7 +74,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
     val type = MaterialTheme.typography
-    Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("VICTORIOUS   /   FRAMEWORK", color = mint, style = type.labelMedium)
         Text("VictorRoot", style = type.headlineLarge, fontWeight = FontWeight.Bold)

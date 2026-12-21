@@ -1,0 +1,121 @@
+package com.victorious.victorroot
+
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.*
+import java.io.File
+import java.io.IOException
+
+@Composable
+internal fun Installer() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var route by remember { mutableStateOf(RootMethod.MAGISK) }
+    var stored by remember { mutableStateOf(emptyList<String>()) }
+    var current by remember { mutableStateOf<StockImage?>(null) }
+    var removing by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    val dir = remember { File(context.noBackupFilesDir, "installer") }
+    fun refreshList(): List<String> = dir.listFiles().orEmpty()
+        .filter { it.name.matches(Regex("stock-[0-9a-f]{64}\\.img")) }
+        .sortedByDescending { it.lastModified() }.map { it.name.removePrefix("stock-").removeSuffix(".img") }
+    LaunchedEffect(Unit) { stored = withContext(Dispatchers.IO) { refreshList() } }
+
+    fun runTask(task: () -> StockImage?) {
+        if (busy) return
+        busy = true
+        current = null
+        status = ""
+        scope.launch {
+            try {
+                current = runInterruptible(Dispatchers.IO) { task() }
+                status = if (current == null) "Private copy deleted." else "Image read and checksum verified."
+                stored = withContext(Dispatchers.IO) { refreshList() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IllegalArgumentException) {
+                status = "Invalid, incomplete or unsupported image, checksum mismatch, or larger than 512 MiB."
+            } catch (_: IOException) {
+                status = "Could not access image. Check the file and free space."
+            } catch (_: SecurityException) {
+                status = "File access denied."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runTask {
+            if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
+            context.contentResolver.openInputStream(uri)?.use { StockStore.stage(dir, it) } ?: throw IOException()
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Root installer", style = MaterialTheme.typography.headlineMedium)
+        Text("Preparation only · No patching, unlocking or flashing")
+        Text("${Build.MANUFACTURER} ${Build.MODEL} · ${Build.DEVICE}")
+        Text("Build · ${Build.DISPLAY}\nIncremental · ${Build.VERSION.INCREMENTAL}\nKernel · ${System.getProperty("os.version", "Unknown")}")
+        Text(if (nordTarget(Build.MODEL, Build.DEVICE)) "Original Nord identifiers detected. ROM and build match remain unverified."
+            else "This phone does not report the expected original Nord identifiers. Check the target manually.")
+        Text("First target · OnePlus Nord 5G (avicii), Project Infinity X. Use the unmodified image from the exact installed ROM build. Keep a separate off-device recovery copy.")
+        Text("Root method", style = MaterialTheme.typography.titleLarge)
+        RootMethod.entries.forEach { method ->
+            FilterChip(selected = method == route, onClick = { route = method }, label = { Text(method.label) })
+        }
+        Text(route.requirement)
+        Text("An unlocked bootloader is generally required. Unlocking can erase user data. This screen cannot verify the lock state or kernel support.")
+        Button(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) {
+            Text(if (busy) "Checking image…" else "Inspect and keep private copy")
+        }
+        Text("Reads a raw .img up to 512 MiB. Checks header layout and compares SHA-256 after copying. This cannot prove authenticity, build compatibility or absence of earlier patches.")
+        if (status.isNotBlank()) Text(status)
+        current?.let { image ->
+            Text("Header v${image.version} · ${image.bytes} bytes\nKernel · ${image.kernel} bytes\nRamdisk · ${image.ramdisk} bytes")
+            Text(image.assessment(route))
+            Text("SHA-256\n${image.digest}")
+        }
+        if (stored.isNotEmpty()) Text("Private copies", style = MaterialTheme.typography.titleLarge)
+        stored.forEach { digest ->
+            Text(digest)
+            Row {
+                TextButton(enabled = !busy, onClick = {
+                    runTask {
+                        storedImage(dir, digest).inputStream().use { StockStore.inspect(it) }.also { require(it.digest == digest) }
+                    }
+                }) { Text("Recheck") }
+                TextButton(enabled = !busy, onClick = { removing = digest }) { Text("Delete copy") }
+            }
+        }
+        Text("Private copies stay on this phone until deleted or app data is cleared. They cannot recover a phone that will not boot.")
+    }
+    removing?.let { digest ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text("Delete this private copy?") },
+            text = { Text("The selected source file stays unchanged.\n$digest") },
+            confirmButton = {
+                TextButton(onClick = {
+                    removing = null
+                    runTask {
+                        if (!storedImage(dir, digest).delete()) throw IOException()
+                        null
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } }
+        )
+    }
+}

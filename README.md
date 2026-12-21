@@ -1,6 +1,12 @@
 # VictorRoot
 
-An offline Android dashboard for the Victorious Framework. VictorRoot inventories manager apps in the current Android profile and displays device, OS, kernel, security patch and ABI details.
+An Android root manager and installer in development, with an offline System Center. The goal is to install and manage a user-selected root implementation on supported hardware. The current installer prepares images only. VictorRoot inventories manager apps in the current Android profile and displays device, OS, kernel, security patch and ABI details.
+
+## Root installer · preparation
+
+The initial test target is the original OnePlus Nord 5G (avicii, AC2001 or AC2003) running Project Infinity X. Compare the displayed build and kernel with the ROM release. Use the unmodified image from the identical build. Keep the original elsewhere before considering installation. Unlocking can erase user data.
+
+Choose Magisk, KernelSU or APatch to inspect a raw image. The app checks Android boot headers v0–4 and minimum payload sizes, then rereads its local copy for a SHA-256 comparison. A matching checksum only verifies the copy. Device hints never establish compatibility. No installer engine, root grant authority, bootloader unlock, patching or flashing is included yet.
 
 ## How to read a scan
 
