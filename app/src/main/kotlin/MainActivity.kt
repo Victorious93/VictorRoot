@@ -7,6 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -65,51 +68,76 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
     val type = MaterialTheme.typography
-    Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("VICTORIOUS   /   FRAMEWORK", color = mint, style = type.labelMedium)
-        Text("VictorRoot", style = type.headlineLarge, fontWeight = FontWeight.Bold)
-        Column(Modifier.fillMaxWidth().background(Color(0xFF14332F), MaterialTheme.shapes.large)
-            .padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            RootPanel(log)
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val positions = remember { mutableMapOf<String, Int>() }
+    fun anchor(name: String) = Modifier.onGloballyPositioned {
+        positions[name] = it.positionInParent().y.toInt()
+    }
+    Column(Modifier.safeDrawingPadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("VictorRoot", style = type.headlineSmall, fontWeight = FontWeight.Bold)
+            Text("v0.3.0", color = mint, style = type.labelLarge)
         }
-        Text("System health", style = type.titleLarge)
-        Text("Snapshot from Android at the last scan. Thermal stress reflects system reports, not a temperature reading.", color = muted)
-        results?.health?.forEach { item ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(item.label, Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                Text(item.value, Modifier.weight(1f), color = muted)
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+            for (name in listOf("Access", "Health", "Managers", "Modules", "Activity", "Device")) {
+                TextButton(onClick = {
+                    positions[name]?.let { y -> scope.launch { scroll.animateScrollTo(y) } }
+                }) { Text(name) }
             }
         }
-        OutlinedButton(onClick = refresh, enabled = results != null) {
-            Text(if (results == null) "Scanning…" else "Scan again")
-        }
-        results?.let { ReviewPanel(it.time, it.health, log) }
-        HistoryPanel(results?.let { scan ->
-            Snapshot(scan.time, scan.health.associate { it.label to it.value } + mapOf(
-                "Kernel" to (System.getProperty("os.version")?.take(128)?.ifBlank { null } ?: "Unavailable"),
-                "Security patch" to Build.VERSION.SECURITY_PATCH.ifBlank { "Unavailable" }
-            ))
-        }, modules = false)
-        Text("Manager apps", style = type.titleLarge)
-        Text("Package visibility cannot identify the active root provider. Hidden or renamed apps may be missing. Shizuku can also run through ADB.", color = muted)
-        results?.managers?.forEach { (manager, status) ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(manager.name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                Text(when (status) {
-                    is Status.Visible -> status.version?.take(30)?.let { "Visible · $it" } ?: "Visible"
-                    Status.Unseen -> "Not visible"
-                    Status.Restricted -> "Check blocked"
-                }, Modifier.weight(1f), color = if (status is Status.Visible) mint else muted)
+        HorizontalDivider(color = Color(0xFF273542))
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Spacer(Modifier.height(2.dp))
+            Column(anchor("Access").fillMaxWidth().background(Color(0xFF14332F), MaterialTheme.shapes.large)
+                .padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                RootPanel(log)
             }
-            HorizontalDivider(color = Color(0xFF273542))
+            Text("System health", anchor("Health"), style = type.titleLarge)
+            Text("Battery temperature and system thermal stress are separate readings. Boot values come from Android properties and may be hidden. They do not verify device integrity.", color = muted)
+            results?.health?.forEach { item ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(item.label, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                    Text(item.value, Modifier.weight(1f), color = muted)
+                }
+            }
+            OutlinedButton(onClick = refresh, enabled = results != null) {
+                Text(if (results == null) "Scanning…" else "Scan again")
+            }
+            results?.let { ReviewPanel(it.time, it.health, log) }
+            HistoryPanel(results?.let { scan ->
+                Snapshot(scan.time, scan.health.associate { it.label to it.value } + mapOf(
+                    "Kernel" to (System.getProperty("os.version")?.take(128)?.ifBlank { null } ?: "Unavailable"),
+                    "Security patch" to Build.VERSION.SECURITY_PATCH.ifBlank { "Unavailable" }
+                ))
+            }, modules = false)
+            Text("Manager apps", anchor("Managers"), style = type.titleLarge)
+            Text("Package visibility cannot identify the active root provider. Hidden or renamed apps may be missing. Shizuku can also run through ADB.", color = muted)
+            results?.managers?.forEach { (manager, status) ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(manager.name, Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                    Text(when (status) {
+                        is Status.Visible -> status.version?.take(30)?.let { "Visible · $it" } ?: "Visible"
+                        Status.Unseen -> "Not visible"
+                        Status.Restricted -> "Check blocked"
+                    }, Modifier.weight(1f), color = if (status is Status.Visible) mint else muted)
+                }
+                HorizontalDivider(color = Color(0xFF273542))
+            }
+            ClientPanel(log)
+            Column(anchor("Modules"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                ModulePanel(log, results?.managers)
+            }
+            Column(anchor("Activity"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                ActivityPanel(log)
+            }
+            Text("Device", anchor("Device"), style = type.titleLarge)
+            Text("${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
+            Text("Security patch  ${Build.VERSION.SECURITY_PATCH}\nKernel  ${System.getProperty("os.version", "Unknown")}\nABI  ${Build.SUPPORTED_ABIS.joinToString()}", color = muted)
+            Spacer(Modifier.height(12.dp))
         }
-        ClientPanel(log)
-        ModulePanel(log, results?.managers)
-        ActivityPanel(log)
-        Text("Device", style = type.titleLarge)
-        Text("${Build.MANUFACTURER} ${Build.MODEL}\nAndroid ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
-        Text("Security patch  ${Build.VERSION.SECURITY_PATCH}\nKernel  ${System.getProperty("os.version", "Unknown")}\nABI  ${Build.SUPPORTED_ABIS.joinToString()}", color = muted)
     }
 }
 
