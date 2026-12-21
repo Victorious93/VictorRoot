@@ -130,3 +130,9 @@ Tests use synthetic fixtures. A full Project Infinity X release for avicii still
 The standard APK remains independent. The Magisk-V workflow checks out a fixed source revision and builds an ARM64-only preview. The integration uses private temporary paths, fixed arguments and the APK’s native library directory. Recheck the original and export backups first. A simulated patcher tests file handling. The native smoke test uses a synthetic kernel, a host shell and a fixture preinit placeholder. It cannot validate Android execution, manager signing or bootability.
 
 Remaining tests include on-device process launch and cancellation, low-storage handling, real unmodified ROM fixtures, authorization of the correct manager and recovery testing. No flashing is implemented.
+
+## 0.5.0 · Preview and signing checks
+
+- Check a matching raw image reference, invalid input, a mismatch and an empty field. The optional reference is never written to history. Switch methods after comparing two images and confirm the earlier comparison disappears.
+- Verify the low-space response before the native preview starts. Separately test an external destination that runs out of space. A failed export can leave a partial file.
+- Use tools/sign-test-apk.sh from a trusted checkout on Ubuntu. Test two consecutive APKs with a disposable key, compare the certificates and reject an existing destination or a changed pin. Keep all keys outside the repository and CI. Physical upgrade testing remains pending.

@@ -29,6 +29,7 @@ internal fun Installer() {
     var stored by remember { mutableStateOf(emptyList<String>()) }
     var current by remember { mutableStateOf<StockImage?>(null) }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    var reference by remember { mutableStateOf("") }
     var candidate by remember { mutableStateOf<StockImage?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -43,11 +44,13 @@ internal fun Installer() {
         if (busy) return
         busy = true
         candidate = null
+        val currentDigest = current?.digest
         current = null
         status = ""
         work = scope.launch {
             try {
                 current = runInterruptible(Dispatchers.IO) { task() }
+                if (current?.digest != currentDigest) reference = ""
                 candidate = compared?.invoke()
                 status = if (exporting) "Export verified by reading back the saved file." else if (current == null) "Private copy deleted." else "Image read and checksum verified."
                 stored = withContext(Dispatchers.IO) { refreshList() }
@@ -146,6 +149,8 @@ internal fun Installer() {
             val resolver = context.contentResolver
             var result: StockImage? = null
             runTask(exporting = true, compared = { result }) {
+                checkWorkspace(storedImage(dir, digest).length().takeIf { it in 1L..(512L * 1024 * 1024) }
+                    ?: throw PatchProblem("Recheck the original file."), dir.usableSpace)
                 val pair = patchCopy(dir, digest, { runMagiskPreview(context, it) },
                     { resolver.openOutputStream(uri, "wt") ?: throw IOException() },
                     { resolver.openInputStream(uri) ?: throw IOException() })
@@ -197,7 +202,11 @@ internal fun Installer() {
         Text("First target · OnePlus Nord 5G (avicii), Project Infinity X. Use the unmodified image from the exact installed ROM build. Keep a separate off-device recovery copy.")
         Text("Root method", style = MaterialTheme.typography.titleLarge)
         RootMethod.entries.forEach { method ->
-            FilterChip(enabled = !busy, selected = method == route, onClick = { route = method; if (method == RootMethod.APATCH) partition = "boot" }, label = { Text(method.label) })
+            FilterChip(enabled = !busy, selected = method == route, onClick = { if (route != method) {
+                candidate = null
+                route = method
+                if (method == RootMethod.APATCH) partition = "boot"
+            } }, label = { Text(method.label) })
         }
         Text(route.requirement)
         if (route == RootMethod.KERNELSU) {
@@ -219,7 +228,7 @@ internal fun Installer() {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             for (name in listOf("boot", "init_boot")) {
                 FilterChip(enabled = !busy && (name == "boot" || route != RootMethod.APATCH),
-                    selected = partition == name, onClick = { partition = name }, label = { Text(name) })
+                    selected = partition == name, onClick = { if (partition != name) candidate = null; partition = name }, label = { Text(name) })
             }
         }
         Button(enabled = !busy, onClick = { rom.launch(arrayOf("*/*")) }) {
@@ -238,12 +247,26 @@ internal fun Installer() {
         current?.let { image ->
             Text("Header v${image.version} · ${image.bytes} bytes\nKernel · ${image.kernel} bytes\nRamdisk · ${image.ramdisk} bytes")
             Text(image.assessment(route))
+            val check = checkReference(reference, image.digest)
+            OutlinedTextField(
+                value = reference,
+                onValueChange = { reference = it.take(256) },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Original image SHA-256 (optional)") },
+                singleLine = true,
+                isError = !check.permitsPreview
+            )
+            Text("Use the raw partition digest, not the ZIP checksum.")
+            Text(check.explanation)
+
             if (route == RootMethod.MAGISK) {
                 if (engine) {
-                    Button(enabled = !busy && image.ramdisk > 0L, onClick = { confirmPatch = image }) {
+                    Button(enabled = !busy && check.permitsPreview && image.ramdisk > 0L, onClick = { confirmPatch = image }) {
                         Text("Create Magisk-V test image")
                     }
-                    Text("File only. Allow space for temporary copies. This build cannot manage superuser grants.")
+                    val mib = 1024L * 1024
+                    Text("Estimated workspace · ${(estimatedWorkspace(image.bytes) + mib - 1) / mib} MiB. Unpacking and the destination may require more.")
+                    Text("File only. This build cannot manage superuser grants.")
                 } else Text("Offline patching requires the separate ARM64 Magisk-V preview build.")
             }
             Text("Original SHA-256\n${image.digest}")
