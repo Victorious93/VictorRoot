@@ -1,12 +1,12 @@
 # VictorRoot
 
-An Android root manager and installer in development, with an offline System Center. The goal is to install and manage a user-selected root implementation on supported hardware. The current installer prepares images only. VictorRoot inventories manager apps in the current Android profile and displays device, OS, kernel, security patch and ABI details.
+An Android root manager and installer in development, with an offline System Center. The goal is to install and manage a user-selected root implementation on supported hardware. The standard installer prepares images. An experimental ARM64 build also creates Magisk-V test files. VictorRoot inventories manager apps in the current Android profile and displays device, OS, kernel, security patch and ABI details.
 
 ## Root installer · preparation
 
 The initial test target is the original OnePlus Nord 5G (avicii, AC2001 or AC2003) running Project Infinity X. Compare the displayed build and kernel with the ROM release. Use the unmodified image from the identical build. Keep the original elsewhere before considering installation. Unlocking can erase user data.
 
-Choose Magisk, KernelSU or APatch to inspect a raw image. The app checks Android boot headers v0–4 and minimum payload sizes, then rereads its local copy for a SHA-256 comparison. A matching checksum only verifies the copy. Device hints never establish compatibility. No installer engine, root grant authority, bootloader unlock, patching or flashing is included yet.
+Choose Magisk, KernelSU or APatch to inspect a raw image. The app checks Android boot headers v0–4 and minimum payload sizes, then rereads its local copy for a SHA-256 comparison. A matching checksum only verifies the copy. Device hints never establish compatibility. The standard build contains no patch engine. Neither build can unlock a bootloader, flash partitions or manage other apps’ root grants.
 
 ## How to read a scan
 
@@ -103,3 +103,11 @@ In **Root installer**, choose the method and the partition confirmed for your ex
 Supports version 2 full payloads with one destination extent per operation and REPLACE, REPLACE_BZ, REPLACE_XZ or ZERO data. The extractor rejects unsupported operations, incremental updates, overlapping or incomplete layouts, missing partitions and mismatched partition hashes. It limits manifests to 16 MiB and output to 512 MiB. A matching manifest hash does not verify the ROM publisher, device or build. This stage does not patch images or flash partitions.
 
 Tests use synthetic fixtures. A full Project Infinity X release for avicii still needs validation against an independent extraction. Format reference: [Android update metadata](https://android.googlesource.com/platform/system/update_engine/+/refs/heads/main/update_metadata.proto).
+
+## Experimental Magisk-V build
+
+The separate ARM64 preview uses [Magisk-V at abfc69364d5b](https://github.com/Victorious93/Magisk-V/tree/abfc69364d5b8b9ea39c4cd2f0b3e13c534bc3d6). It operates on trusted local firmware copies with a ramdisk. Select Magisk, recheck the original and choose **Create Magisk-V test image**. Select a new destination. A failed or interrupted operation can leave an empty or incomplete document. Delete it.
+
+The engine runs without su, keeps verity and encryption flags enabled, and never writes a partition. The output must have a recognized Magisk ramdisk, matching kernel hash and layout, fit within the source file size and pass export readback. **Do not flash preview output.** The manager signing relationship, physical ARM64 execution and boot compatibility with the Nord’s exact Project Infinity X build remain unverified.
+
+From a clean checkout on Linux with Android SDK, JDK 17, Python 3, Rust and Gradle as in CI, run `bash tools/build-magisk-v.sh`, then `gradle -PmagiskPreview=true :app:assembleDebug`. The preview bundles the pinned fork's native tools and scripts under its [GPLv3 license](https://github.com/Victorious93/Magisk-V/blob/abfc69364d5b8b9ea39c4cd2f0b3e13c534bc3d6/LICENSE), included under assets/magisk-v. Its complete source and submodule references are at the pinned link above. The standard APK does not include these components.

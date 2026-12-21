@@ -1,0 +1,49 @@
+name: Magisk-V ARM64 preview
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'tools/*magisk-v.sh'
+      - '.github/workflows/magisk-v.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: magisk-preview-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.2'
+      - name: Compile pinned ARM64 engine
+        run: bash tools/build-magisk-v.sh
+      - name: Exercise the ARM64 patcher on a synthetic boot image
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-user cpio
+          bash tools/test-magisk-v.sh
+      - name: Assemble and check engine package
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0"
+          gradle --no-daemon -PmagiskPreview=true :app:testDebugUnitTest :app:assembleDebug
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          for item in lib/arm64-v8a/lib{magisk,magiskinit,magiskboot,init-ld}.so assets/magisk-v/{boot_patch.sh,util_functions.sh,revision,LICENSE}; do
+            unzip -p "$apk" "$item" > "$RUNNER_TEMP/entry"
+            test -s "$RUNNER_TEMP/entry"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: victorroot-magisk-v-arm64-preview
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14

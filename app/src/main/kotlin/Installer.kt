@@ -20,6 +20,9 @@ import java.io.IOException
 internal fun Installer() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val engine = remember { bundledEngine(context) }
+    var confirmPatch by remember { mutableStateOf<StockImage?>(null) }
+    var patchDigest by rememberSaveable { mutableStateOf<String?>(null) }
     var route by rememberSaveable { mutableStateOf(RootMethod.MAGISK) }
     var partition by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("boot") }
     var work by remember { mutableStateOf<Job?>(null) }
@@ -48,6 +51,8 @@ internal fun Installer() {
                 candidate = compared?.invoke()
                 status = if (exporting) "Export verified by reading back the saved file." else if (current == null) "Private copy deleted." else "Image read and checksum verified."
                 stored = withContext(Dispatchers.IO) { refreshList() }
+            } catch (e: PatchProblem) {
+                status = e.message ?: "Engine failed."
             } catch (e: OtaProblem) {
                 status = e.message ?: "Unsupported ROM package."
             } catch (e: CancellationException) {
@@ -100,6 +105,45 @@ internal fun Installer() {
                 { resolver.openInputStream(uri) ?: throw IOException() })
         }
     }
+    val patchPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        val digest = patchDigest
+        patchDigest = null
+        if (uri != null && digest != null && engine) {
+            val resolver = context.contentResolver
+            var result: StockImage? = null
+            runTask(exporting = true, compared = { result }) {
+                val pair = patchCopy(dir, digest, { runMagiskPreview(context, it) },
+                    { resolver.openOutputStream(uri, "wt") ?: throw IOException() },
+                    { resolver.openInputStream(uri) ?: throw IOException() })
+                result = pair.second
+                pair.first
+            }
+        }
+    }
+    confirmPatch?.let { stock ->
+        AlertDialog(
+            onDismissRequest = { confirmPatch = null },
+            title = { Text("Create a test image?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("Magisk-V · ${ENGINE_REV.take(12)} · ARM64")
+                    Text("Input SHA-256\n${stock.digest}")
+                    Text("Use only trusted original firmware. Keep a separate off-device backup. The engine works on a copy. Use a new destination file. No partitions will be written.")
+                    Text("Experimental. A matching checksum does not prove this image will boot. Do not flash this preview.")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmPatch = null
+                    patchDigest = stock.digest
+                    patchPicker.launch("magisk-v-preview-${stock.digest.take(12)}.img")
+                }) { Text("Choose new file") }
+            },
+            dismissButton = { TextButton(onClick = { confirmPatch = null }) { Text("Cancel") } }
+        )
+    }
     val rom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val target = if (route == RootMethod.APATCH) "boot" else partition
@@ -113,7 +157,7 @@ internal fun Installer() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Root installer", style = MaterialTheme.typography.headlineMedium)
-        Text("Preparation only · No patching, unlocking or flashing")
+        Text(if (engine) "ARM64 file preview · No unlocking or flashing" else "Preparation only · No patching, unlocking or flashing")
         Text("${Build.MANUFACTURER} ${Build.MODEL} · ${Build.DEVICE}")
         Text("Build · ${Build.DISPLAY}\nIncremental · ${Build.VERSION.INCREMENTAL}\nKernel · ${System.getProperty("os.version", "Unknown")}")
         Text(if (nordTarget(Build.MODEL, Build.DEVICE)) "Original Nord identifiers detected. ROM and build match remain unverified."
@@ -149,6 +193,14 @@ internal fun Installer() {
         current?.let { image ->
             Text("Header v${image.version} · ${image.bytes} bytes\nKernel · ${image.kernel} bytes\nRamdisk · ${image.ramdisk} bytes")
             Text(image.assessment(route))
+            if (route == RootMethod.MAGISK) {
+                if (engine) {
+                    Button(enabled = !busy && image.ramdisk > 0L, onClick = { confirmPatch = image }) {
+                        Text("Create Magisk-V test image")
+                    }
+                    Text("File only. Allow space for temporary copies. This build cannot manage superuser grants.")
+                } else Text("Offline patching requires the separate ARM64 Magisk-V preview build.")
+            }
             Text("Original SHA-256\n${image.digest}")
             OutlinedButton(enabled = !busy, onClick = {
                 pending = image.digest

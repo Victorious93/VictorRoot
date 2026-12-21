@@ -12,6 +12,12 @@ android {
         versionCode 4
         versionName '0.4.0'
     }
+    if (providers.gradleProperty("magiskPreview").orNull == "true") {
+        sourceSets.main.jniLibs.srcDir 'build-engine/jni'
+        sourceSets.main.assets.srcDir 'build-engine/assets'
+        packaging.jniLibs.useLegacyPackaging = true
+        packaging.jniLibs.keepDebugSymbols += ['**/*.so']
+    }
     buildFeatures { compose true }
 }
 dependencies {
