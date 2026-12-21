@@ -89,26 +89,45 @@ private fun discard(input: InputStream, bytes: Long, buffer: ByteArray) {
 }
 
 internal object OtaImage {
-    fun extract(dir: File, source: InputStream, partition: String): StockImage {
+    fun extract(
+        dir: File, source: InputStream, partition: String,
+        beforePayload: (ByteArray?) -> Unit = {}
+    ): StockImage {
         ensure(partition == "boot" || partition == "init_boot")
         val input = BufferedInputStream(source, 65536)
         input.mark(4)
         val zip = input.read() == 80 && input.read() == 75
         input.reset()
-        if (!zip) return payload(dir, input, partition)
+        if (!zip) {
+            beforePayload(null)
+            return payload(dir, input, partition)
+        }
         ZipInputStream(input).use { archive ->
             val buffer = ByteArray(65536)
+            var metadata: ByteArray? = null
             var skipped = 0L
             repeat(4096) {
                 val entry = archive.nextEntry ?: throw OtaProblem("No payload.bin in this ZIP.")
-                if (entry.name == "payload.bin") return payload(dir, archive, partition)
+                if (entry.name == "payload.bin") {
+                    beforePayload(metadata)
+                    return payload(dir, archive, partition)
+                }
+                val capture = if (entry.name == "META-INF/com/android/metadata") {
+                    ensure(metadata == null, "Duplicate OTA metadata.")
+                    ByteArrayOutputStream()
+                } else null
                 while (true) {
                     checkRunning()
                     val n = archive.read(buffer)
                     if (n < 0) break
+                    if (capture != null) {
+                        ensure(capture.size() + n <= 65536, "OTA metadata exceeds 64 KiB.")
+                        capture.write(buffer, 0, n)
+                    }
                     skipped += n
                     ensure(skipped <= 512L * 1024 * 1024, "Select payload.bin directly for this ZIP layout.")
                 }
+                if (capture != null) metadata = capture.toByteArray()
             }
         }
         throw OtaProblem("Too many ZIP entries.")

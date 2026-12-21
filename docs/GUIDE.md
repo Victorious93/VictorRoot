@@ -136,3 +136,9 @@ Remaining tests include on-device process launch and cancellation, low-storage h
 - Check a matching raw image reference, invalid input, a mismatch and an empty field. The optional reference is never written to history. Switch methods after comparing two images and confirm the earlier comparison disappears.
 - Verify the low-space response before the native preview starts. Separately test an external destination that runs out of space. A failed export can leave a partial file.
 - Use tools/sign-test-apk.sh from a trusted checkout on Ubuntu. Test two consecutive APKs with a disposable key, compare the certificates and reject an existing destination or a changed pin. Keep all keys outside the repository and CI. Physical upgrade testing remains pending.
+
+## 0.6.0 · OTA build comparison
+
+See [Android OTA metadata fields](https://source.android.com/docs/core/ota/tools). The optional gate compares pre-device, post-build and post-build-incremental, including pipe-separated alternatives. It never uses pre-build as the target. Only ZIP text metadata encountered before the payload is considered. Duplicate metadata entries before the payload and entries exceeding 64 KiB abort import.
+
+The installer keeps the result in memory for the last imported image digest. It never stores or shares the phone fingerprint. Strict mode applies to OTA import only. Raw images and restored copies do not establish ROM provenance. Verify on a real Nord with a matching build, a different ROM build and a missing metadata file. Synthetic tests cover these cases and check no file is staged after rejection.

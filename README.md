@@ -151,3 +151,9 @@ Inspect a module to compare the three build targets. A release difference betwee
 After inspecting an image, select **Back up original and checksum**. Save the ZIP off the phone. VictorRoot reads the complete export back and compares its SHA-256 with what it wrote. The ZIP contains SHA256SUMS and original.img. After extracting both files on Ubuntu, run `sha256sum -c SHA256SUMS` in that directory.
 
 **Restore private copy from ZIP** reads the two entries, checks the image layout and digest, then stores the verified image inside VictorRoot. Use backups you trust and compare against an independent ROM checksum when available. This cannot recover a phone that fails to boot. Never flash the backup ZIP.
+
+## 0.6.0 · Match a full OTA to the running build
+
+On the original Nord, open **Root installer** and enable **Require this phone’s build** before selecting the full Project Infinity X ZIP. The check compares the package’s device list, target fingerprint and incremental version with the phone. Strict mode stops before saving an image if any value differs or cannot be compared. Leave the option off to inspect another build or a standalone payload. It applies only to OTA imports.
+
+The streaming reader sees text metadata only when it precedes payload.bin. A missing or later entry leaves the build unverified. An exact match cannot authenticate a download, verify a partition choice or guarantee a successful boot. Keep an independent recovery copy.
