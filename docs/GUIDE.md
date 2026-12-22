@@ -4,7 +4,7 @@ Victorious Framework · keep this file current with every PR that changes scope,
 
 ## What VictorRoot is
 
-VictorRoot has two goals. Install and manage one supported root provider from a single app, and retain offline System Center diagnostics. It reports which root/privilege manager apps are visible in the current Android profile and basic device facts (model, Android/API level, security patch, kernel, ABIs). Device operations remain read-only. The installer can save and delete its own private image copies.
+VictorRoot has two goals. Install and manage one supported root provider from a single app, and retain offline System Center diagnostics. It reports which root/privilege manager apps are visible in the current Android profile and basic device facts (model, Android/API level, security patch, kernel, ABIs). Routine scans are read-only. With a saved recovery plan and explicit confirmation, VictorRoot can request root to change one module disable marker. The installer can save and delete its own private image copies.
 
 ## Architecture
 
@@ -13,7 +13,7 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | History | `History.kt`, `HistoryPanel.kt` | Separate, manual health and complete module baselines. Five each in noBackupFilesDir. Serialized IO and atomic replacement. No manager versions, UID results or raw commands stored. |
 | Local review | `Review.kt`, `ReviewPanel.kt` | Fixed suggestions and previewed text sharing. Only scan time and predefined categories cross the boundary. |
 | Client family and local activity | `Diagnostics.kt`, `ActivityPanel.kt`, `ActivityLog.kt` | Explicit version check, optional private event history. No access policy derived from family labels. |
-| Module recovery | `ModulePlan.kt`, `ModulePlanPanel.kt` | Single private recovery baseline. Owner switches one module in their manager. Explicit readback checks all markers independently of dashboard history. |
+| Module recovery | `ModulePlan.kt`, `ModulePlanPanel.kt` | Single private recovery baseline. The owner can switch one module through their manager or the confirmed marker action in MarkerChange.kt. Explicit readback checks all markers independently of dashboard history. |
 | Diagnostics | `app/src/main/kotlin/Diagnostics.kt` | Unprivileged SELinux status and a separately requested module folder snapshot. No privileged scan on resume. |
 | System health | `app/src/main/kotlin/SystemHealth.kt` | Independent Android readings on the scan worker. Unit coverage in `SystemHealthTest.kt`. Device verification pending. |
 | Manager list and scan logic | `app/src/main/kotlin/Inventory.kt` | Known package IDs, `Status` (`Visible`, `Unseen`, `Restricted`), `inventory(lookup)` which isolates `SecurityException` per package |
@@ -76,7 +76,7 @@ The module scan uses a fixed command, a 20-second wait and a 4096-byte output li
 
 ## System Center roadmap (planned)
 
-Prioritize the diagnostic workflow inspired by [ObsidianBox Modern](https://github.com/canuk40/ObsidianBox-Modern), then the per-app profiles inspired by [RedFox Prism](https://play.google.com/store/apps/details?id=com.redfoxlab.prism). These are design references. The current dashboard stays read-only and offline. A successful UID probe grants no ongoing authority.
+Prioritize the diagnostic workflow inspired by [ObsidianBox Modern](https://github.com/canuk40/ObsidianBox-Modern), then the per-app profiles inspired by [RedFox Prism](https://play.google.com/store/apps/details?id=com.redfoxlab.prism). These are design references. Diagnostics stay offline. Module marker edits require a separate confirmation. A successful UID probe grants no ongoing authority.
 
 ### Delivery order
 
@@ -142,3 +142,9 @@ Remaining tests include on-device process launch and cancellation, low-storage h
 See [Android OTA metadata fields](https://source.android.com/docs/core/ota/tools). The optional gate compares pre-device, post-build and post-build-incremental, including pipe-separated alternatives. It never uses pre-build as the target. Only ZIP text metadata encountered before the payload is considered. Duplicate metadata entries before the payload and entries exceeding 64 KiB abort import.
 
 The installer keeps the result in memory for the last imported image digest. It never stores or shares the phone fingerprint. Strict mode applies to OTA import only. Raw images and restored copies do not establish ROM provenance. Verify on a real Nord with a matching build, a different ROM build and a missing metadata file. Synthetic tests cover these cases and check no file is staged after rejection.
+
+## 0.7.0 · Provider review
+
+Providers.kt groups known package IDs by method. Shizuku remains in System Center. The client version probe runs only when explicitly selected. ProviderChecks.kt limits configuration input to 2 MiB and rejects binary, invalid UTF-8 and conflicting settings. The result is an observation about a selected file, never permission to modify the device.
+
+On a test phone, open each method, rotate and return with Back. Check cancellation, inaccessible documents and missing settings. Confirm no superuser prompt appears during navigation or configuration inspection. The module marker actions introduced in PR #14 are separate privileged operations requiring a recovery plan and confirmation.

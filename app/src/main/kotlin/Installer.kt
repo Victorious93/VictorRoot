@@ -17,13 +17,13 @@ import java.io.File
 import java.io.IOException
 
 @Composable
-internal fun Installer() {
+internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val engine = remember { bundledEngine(context) }
     var confirmPatch by remember { mutableStateOf<StockImage?>(null) }
     var patchDigest by rememberSaveable { mutableStateOf<String?>(null) }
-    var route by rememberSaveable { mutableStateOf(RootMethod.MAGISK) }
+    var route by rememberSaveable { mutableStateOf(initialMethod) }
     var partition by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("boot") }
     var work by remember { mutableStateOf<Job?>(null) }
     var stored by remember { mutableStateOf(emptyList<String>()) }
@@ -110,6 +110,35 @@ internal fun Installer() {
                     moduleResult = "Module access denied."
                 } catch (_: UnsupportedOperationException) {
                     moduleResult = "This provider cannot open the module."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
+    var configResult by remember { mutableStateOf<String?>(null) }
+    val configPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !busy && route == RootMethod.APATCH) {
+            busy = true
+            configResult = null
+            work = scope.launch {
+                try {
+                    configResult = runInterruptible(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { inspectConfig(it).message }
+                            ?: throw IOException()
+                    }
+                } catch (e: CancellationException) {
+                    configResult = "Configuration check canceled."
+                    throw e
+                } catch (_: IOException) {
+                    configResult = "Cannot read this file as UTF-8 text."
+                } catch (_: IllegalArgumentException) {
+                    configResult = "Select a plain-text configuration up to 2 MiB."
+                } catch (_: SecurityException) {
+                    configResult = "File access denied."
+                } catch (_: UnsupportedOperationException) {
+                    configResult = "The document provider cannot open this file."
                 } finally {
                     busy = false
                 }
@@ -243,11 +272,22 @@ internal fun Installer() {
         RootMethod.entries.forEach { method ->
             FilterChip(enabled = !busy, selected = method == route, onClick = { if (route != method) {
                 candidate = null
+                configResult = null
                 route = method
                 if (method == RootMethod.APATCH) partition = "boot"
             } }, label = { Text(method.label) })
         }
         Text(route.requirement)
+        if (route == RootMethod.APATCH) {
+            Text("APatch configuration", style = MaterialTheme.typography.titleMedium)
+            Text(if (arm64) "This phone advertises ARM64." else "ARM64 support is unconfirmed on this phone.")
+            Text("Select the plain-text .config for the exact target kernel, up to 2 MiB. This independent check cannot tie the file to your ROM or boot image.")
+            OutlinedButton(enabled = !busy, onClick = {
+                configResult = null
+                configPicker.launch(arrayOf("*/*"))
+            }) { Text("Check kernel configuration") }
+            configResult?.let { Text("Last selected configuration · $it") }
+        }
         if (route == RootMethod.KERNELSU) {
             Text("KernelSU-V · Loadable module", style = MaterialTheme.typography.titleMedium)
             Text(if (!arm64) "This check requires ARM64." else kernel.reason)
