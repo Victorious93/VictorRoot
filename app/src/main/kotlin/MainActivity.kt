@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -68,8 +69,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
     val type = MaterialTheme.typography
-    var install by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    androidx.activity.compose.BackHandler(enabled = install) { install = false }
+    var tab by rememberSaveable { mutableStateOf("System Center") }
+    var method by rememberSaveable { mutableStateOf(RootMethod.MAGISK) }
+    var fromProviders by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = tab != "System Center") {
+        tab = if (tab == "Root installer" && fromProviders) "Providers" else "System Center"
+        fromProviders = false
+    }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     val positions = remember { mutableMapOf<String, Int>() }
@@ -82,12 +88,25 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
             Text("VictorRoot", style = type.headlineSmall, fontWeight = FontWeight.Bold)
             Text("v${BuildConfig.VERSION_NAME}", color = mint, style = type.labelLarge)
         }
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FilterChip(selected = !install, onClick = { install = false }, label = { Text("System Center") })
-            FilterChip(selected = install, onClick = { install = true }, label = { Text("Root installer") })
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (name in listOf("System Center", "Providers", "Root installer")) {
+                FilterChip(selected = tab == name, onClick = {
+                    fromProviders = false
+                    tab = name
+                }, label = { Text(name) })
+            }
         }
-        if (install) {
-            Installer()
+        if (tab == "Providers") {
+            Providers(results?.managers, log) {
+                method = it
+                fromProviders = true
+                tab = "Root installer"
+            }
+            return@Column
+        }
+        if (tab == "Root installer") {
+            Installer(method)
             return@Column
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {

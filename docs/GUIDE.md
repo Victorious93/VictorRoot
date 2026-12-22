@@ -142,3 +142,9 @@ Remaining tests include on-device process launch and cancellation, low-storage h
 See [Android OTA metadata fields](https://source.android.com/docs/core/ota/tools). The optional gate compares pre-device, post-build and post-build-incremental, including pipe-separated alternatives. It never uses pre-build as the target. Only ZIP text metadata encountered before the payload is considered. Duplicate metadata entries before the payload and entries exceeding 64 KiB abort import.
 
 The installer keeps the result in memory for the last imported image digest. It never stores or shares the phone fingerprint. Strict mode applies to OTA import only. Raw images and restored copies do not establish ROM provenance. Verify on a real Nord with a matching build, a different ROM build and a missing metadata file. Synthetic tests cover these cases and check no file is staged after rejection.
+
+## 0.7.0 · Provider review
+
+Providers.kt groups known package IDs by method. Shizuku remains in System Center. The client version probe runs only when explicitly selected. ProviderChecks.kt limits configuration input to 2 MiB and rejects binary, invalid UTF-8 and conflicting settings. The result is an observation about a selected file, never permission to modify the device.
+
+On a test phone, open each method, rotate and return with Back. Check cancellation, inaccessible documents and missing settings. Confirm no superuser prompt appears during navigation or configuration inspection. The module marker actions introduced in PR #14 are separate privileged operations requiring a recovery plan and confirmation.

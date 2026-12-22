@@ -157,3 +157,9 @@ After inspecting an image, select **Back up original and checksum**. Save the ZI
 On the original Nord, open **Root installer** and enable **Require this phone’s build** before selecting the full Project Infinity X ZIP. The check compares the package’s device list, target fingerprint and incremental version with the phone. Strict mode stops before saving an image if any value differs or cannot be compared. Leave the option off to inspect another build or a standalone payload. It applies only to OTA imports.
 
 The streaming reader sees text metadata only when it precedes payload.bin. A missing or later entry leaves the build unverified. An exact match cannot authenticate a download, verify a partition choice or guarantee a successful boot. Keep an independent recovery copy.
+
+## 0.7.0 · Providers
+
+Open **Providers** to see the available tools, visible manager apps and optional client version check. Choose a method to open its installer. Package visibility and the reported client family cannot authorize superuser requests.
+
+Under **APatch**, choose **Check kernel configuration** and select a plain UTF-8 kernel .config file up to 2 MiB. The check reads the two symbol settings described in the [upstream requirements](https://github.com/bmax121/APatch#requirements). The device ABI is shown separately. No root request, file retention, installation or module loading occurs during this check. A configuration file may belong to a different kernel. APatch-V patching is still pending.
