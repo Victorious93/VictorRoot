@@ -187,3 +187,9 @@ Under **System Center → Modules**, inspect a ZIP and choose **Browse ZIP files
 In System Center, open **Superuser**. Block the UID check or module scan independently. A block survives reopening VictorRoot and cancels that action’s temporary approval. Unblocking restores the prompt. The screen also shows remaining time and lets you revoke future uses. Running commands can finish.
 
 If local activity logging is enabled, approval history shows local decisions from the shared 40-event log. Clear it under Activity. Provider responses are recorded separately from local consent. These controls cover two diagnostic buttons only. They do not grant root to other apps or block independent recovery, marker or version checks.
+
+## 0.10.0 · VictorExtensions dashboard
+
+Scroll the top tabs to **Extensions**. Try the built-in examples or select .vext, .vtheme and .vflow documents together with all exact dependencies. VictorRoot checks schema, host, declared capabilities, dependency order and original file digests. Each selection replaces the previous review. If any file fails, no partial list appears.
+
+Open Toolbox and return to see its summary. The module count comes only from an earlier complete System Center scan in this session. Clearing that list removes the count. No extension receives data, executes steps, installs a theme or triggers root. Verify SHA-256 against a trusted source separately. Reviews stay in memory across tab changes and are discarded on activity recreation.

@@ -164,3 +164,7 @@ Toolbox.kt and ToolboxPanel.kt inspect the app environment on an IO worker. Modu
 Only blocked action names and boolean values are persisted in private local_blocks preferences. Approvals and callbacks stay in memory. Opening Superuser keeps System Center mounted. Switching tabs clears approvals. Disabled buttons send no commands. Provider decisions are independent.
 
 Verify each block across a restart, then unblock and confirm the next tap prompts. Check rotation during a request and denial without a provider prompt. Enable logging, test a timed approval and revocation, and verify that clearing Local activity removes the filtered history. Physical validation remains pending.
+
+## Extensions dashboard
+
+SDK source and examples are pinned to [victorious-fleet 200929f](https://github.com/Victorious93/victorious-fleet/tree/200929f1ce9b6a08691ab892005e4f73fe5b3115/victor-extensions). Keep the reader synchronized with VictorFiles. Android tests should cover the demo on an unrooted phone, missing and wrong-host dependencies, blocked module diagnostics, switching tabs, picking inaccessible files, and clearing the review. Only schema-validated data is displayed. Native module ZIP handling stays separate.
