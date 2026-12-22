@@ -34,6 +34,12 @@ A successful result requires exit code zero and only UID 0 in the trimmed output
 
 Enable logging on the dashboard to keep the latest 40 events in private app preferences. Only timestamps and predefined event codes are stored. These cover completed dashboard scans, check requests and outcomes, report previews, clipboard copies and sharing attempts. A request may have no outcome if interrupted. A launch cannot establish delivery or model execution. The log does not track external manager prompts, contain report content or appear in shared reports. Clear it while keeping logging enabled, or disable logging to erase it. Saved snapshots are independent.
 
+## Review a module ZIP
+
+Open System Center → Modules → Inspect module ZIP. This works without root. VictorRoot temporarily copies up to 64 MiB to private cache and reads the ZIP directory and a root-level module.prop (up to 16 KiB). The inspector accepts up to 4,096 entries. It rejects duplicate or unsafe names and shows recognized file paths, the archive SHA-256 and metadata supplied by the author. Compare the digest with an independent trusted reference. A path listing cannot detect all code or establish safety.
+
+An existing complete module scan allows an exact ID comparison. A matching ID can also be used by an unrelated publisher. Review does not initiate a root scan, execute scripts, install files or send the ZIP anywhere.
+
 ## Inspect module folders
 
 **Scan modules with root** makes a separate, optional superuser request. Choose a one-time grant where supported. The fixed scan checks UID 0, reads up to 32 non-hidden directory entries under `/data/adb/modules` and checks for `disable` and `remove` files. It skips symbolic links and does not run module scripts. The list cannot confirm which manager provided access or which modules loaded. A failed scan leaves access unverified.
