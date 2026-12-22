@@ -90,12 +90,16 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (name in listOf("System Center", "Providers", "Root installer", "Toolbox")) {
+            for (name in listOf("System Center", "Providers", "Root installer", "Toolbox", "Discover")) {
                 FilterChip(selected = tab == name, onClick = {
                     fromProviders = false
                     tab = name
                 }, label = { Text(name) })
             }
+        }
+        if (tab == "Discover") {
+            DiscoverPanel()
+            return@Column
         }
         if (tab == "Toolbox") {
             ToolboxPanel()
@@ -255,6 +259,7 @@ private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?, conse
         attempted -> Text("Module access unverified. Permission, timeout or an unavailable folder may prevent a scan.")
     }
     val observed = last?.let { moduleSnapshot(scannedAt, it) }
+    CheckpointPanel(observed)
     HistoryPanel(observed, modules = true)
     ModulePlanPanel(observed, managers, log)
     ArchivePanel(observed)

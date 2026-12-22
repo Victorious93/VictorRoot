@@ -187,3 +187,9 @@ Under **System Center → Modules**, inspect a ZIP and choose **Browse ZIP files
 In System Center, open **Superuser**. Block the UID check or module scan independently. A block survives reopening VictorRoot and cancels that action’s temporary approval. Unblocking restores the prompt. The screen also shows remaining time and lets you revoke future uses. Running commands can finish.
 
 If local activity logging is enabled, approval history shows local decisions from the shared 40-event log. Clear it under Activity. Provider responses are recorded separately from local consent. These controls cover two diagnostic buttons only. They do not grant root to other apps or block independent recovery, marker or version checks.
+
+## Recovery checkpoints and Discover
+
+After a stable boot, run a complete scan in System Center → Modules and mark it stable. Rescan after changes. Newly present folders are leads for investigation only. The comparison cannot detect in-place updates, verify the running provider or diagnose a failed boot. Clear checkpoints separately from ordinary scan history, especially when changing ROMs or providers. No automatic intervention runs.
+
+Discover filters eight offline references by name or purpose. Category links open Awesome Android Root on GitHub externally. No download or execution takes place in VictorRoot.
