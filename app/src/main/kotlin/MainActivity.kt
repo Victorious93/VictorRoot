@@ -243,4 +243,5 @@ private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?) {
     val observed = last?.let { moduleSnapshot(scannedAt, it) }
     HistoryPanel(observed, modules = true)
     ModulePlanPanel(observed, managers, log)
+    ArchivePanel(observed)
 }
