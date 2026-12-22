@@ -9,8 +9,8 @@ android {
         applicationId 'com.victorious.victorroot'
         minSdk 26
         targetSdk 37
-        versionCode 9
-        versionName '0.9.0'
+        versionCode 10
+        versionName '0.10.0'
     }
     if (providers.gradleProperty("magiskPreview").orNull == "true") {
         sourceSets.main.jniLibs.srcDir 'build-engine/jni'

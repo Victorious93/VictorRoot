@@ -187,3 +187,11 @@ Under **System Center → Modules**, inspect a ZIP and choose **Browse ZIP files
 In System Center, open **Superuser**. Block the UID check or module scan independently. A block survives reopening VictorRoot and cancels that action’s temporary approval. Unblocking restores the prompt. The screen also shows remaining time and lets you revoke future uses. Running commands can finish.
 
 If local activity logging is enabled, approval history shows local decisions from the shared 40-event log. Clear it under Activity. Provider responses are recorded separately from local consent. These controls cover two diagnostic buttons only. They do not grant root to other apps or block independent recovery, marker or version checks.
+
+## 0.10.0 · Identity and update review
+
+Open **System Center → Superuser → App identity**. Select VictorRoot or a known visible manager. Verify its certificate fingerprints independently before saving a local reference. Refresh after an update to compare the package, Android UID and full set of current signing certificates. A new UID can follow a reinstall. A signer change can reflect key rotation. Review changes before replacing a reference.
+
+Use **Check downloaded APK** to compare a single signed APK up to 128 MiB with the installed VictorRoot, regardless of which manager is selected. The app does not install the file. A signing mismatch is a reason to pause and check your build source. Export private originals and recovery information before removing any installation. Android makes the final update decision.
+
+These checks never grant privileges or establish the identity of an incoming caller. No extra package visibility or permissions are requested.
