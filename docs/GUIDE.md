@@ -158,3 +158,9 @@ Check denial, Back dismissal, rotation, tab changes and independent expiry on a 
 ## 0.8.0 · Toolbox and module inventory
 
 Toolbox.kt and ToolboxPanel.kt inspect the app environment on an IO worker. ModuleArchive.kt and ArchivePanel.kt review a local ZIP. For device QA, open Toolbox without root, expand Toybox, filter unseen commands and rescan. Inspect a module ZIP with over 20 files, page forward, then narrow the filter and confirm the page resets. Check that no root or network request occurs. Compare with the [roadmap](TOOLBOX-ROADMAP.md).
+
+## 0.9.0 · Superuser dashboard
+
+Only blocked action names and boolean values are persisted in private local_blocks preferences. Approvals and callbacks stay in memory. Opening Superuser keeps System Center mounted. Switching tabs clears approvals. Disabled buttons send no commands. Provider decisions are independent.
+
+Verify each block across a restart, then unblock and confirm the next tap prompts. Check rotation during a request and denial without a provider prompt. Enable logging, test a timed approval and revocation, and verify that clearing Local activity removes the filtered history. Physical validation remains pending.

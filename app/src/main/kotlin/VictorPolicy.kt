@@ -11,6 +11,15 @@ internal enum class Decision { DENY, ONCE, FIFTEEN_MINUTES }
 internal class VictorPolicy(private val clock: () -> Long) {
     class Request internal constructor(val action: LocalAction, internal val created: Long)
     private var pending: Request? = null
+    private val blocks = mutableSetOf<LocalAction>()
+
+    @Synchronized fun isBlocked(action: LocalAction) = action in blocks
+
+    @Synchronized fun setBlocked(action: LocalAction, blocked: Boolean) {
+        revoke(action)
+        if (blocked) blocks.add(action) else blocks.remove(action)
+    }
+
     private val starts = mutableMapOf<LocalAction, Long>()
 
     @Synchronized fun remaining(action: LocalAction): Long {
@@ -28,7 +37,7 @@ internal class VictorPolicy(private val clock: () -> Long) {
         if (pending !== request) return false
         pending = null
         val now = clock()
-        if (decision == Decision.DENY || now - request.created !in 0L until 60_000L) return false
+        if (isBlocked(request.action) || decision == Decision.DENY || now - request.created !in 0L until 60_000L) return false
         if (decision == Decision.FIFTEEN_MINUTES) starts[request.action] = now
         return true
     }
