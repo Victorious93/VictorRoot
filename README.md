@@ -195,3 +195,9 @@ Open **System Center → Superuser → App identity**. Select VictorRoot or a kn
 Use **Check downloaded APK** to compare a single signed APK up to 128 MiB with the installed VictorRoot, regardless of which manager is selected. The app does not install the file. A signing mismatch is a reason to pause and check your build source. Export private originals and recovery information before removing any installation. Android makes the final update decision.
 
 These checks never grant privileges or establish the identity of an incoming caller. No extra package visibility or permissions are requested.
+
+## 0.10.0 · VictorExtensions dashboard
+
+Scroll the top tabs to **Extensions**. Try the built-in examples or select .vext, .vtheme and .vflow documents together with all exact dependencies. VictorRoot checks schema, host, declared capabilities, dependency order and original file digests. Each selection replaces the previous review. If any file fails, no partial list appears.
+
+Open Toolbox and return to see its summary. The module count comes only from an earlier complete System Center scan in this session. Clearing that list removes the count. No extension receives data, executes steps, installs a theme or triggers root. Verify SHA-256 against a trusted source separately. Reviews stay in memory across tab changes and are discarded on activity recreation.

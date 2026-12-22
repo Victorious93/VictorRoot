@@ -170,3 +170,7 @@ Verify each block across a restart, then unblock and confirm the next tap prompt
 IdentityPanel queries the current profile for the app itself and the existing inventory only. On API 28+ it uses the last certificate in a single signing lineage or the complete current set for multiple signers. Older versions use legacy package signatures. Rotation compatibility is not evaluated. Shared UIDs cannot be saved as unique app references. The optional private reference is separate from approval history. Only package name, UID, shared UID flag and sorted certificate hashes are stored.
 
 The archive picker copies one document into private cache with a 128 MiB limit. Normal completion, errors and cancellation attempt cleanup in finally. Process death can interrupt cleanup. Test hidden packages, rotation, changed UID, malformed APKs and both build variants on device. A future privileged service must resolve the actual caller independently at request time.
+
+## Extensions dashboard
+
+SDK source and examples are pinned to [victorious-fleet 200929f](https://github.com/Victorious93/victorious-fleet/tree/200929f1ce9b6a08691ab892005e4f73fe5b3115/victor-extensions). Keep the reader synchronized with VictorFiles. Android tests should cover the demo on an unrooted phone, missing and wrong-host dependencies, blocked module diagnostics, switching tabs, picking inaccessible files, and clearing the review. Only schema-validated data is displayed. Native module ZIP handling stays separate.

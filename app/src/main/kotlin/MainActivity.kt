@@ -69,6 +69,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
     val type = MaterialTheme.typography
+    var reviews by remember { mutableStateOf(emptyList<com.victorious.extensions.Manifest>()) }
+    var tools by remember { mutableStateOf<String?>(null) }
+    var moduleCount by remember { mutableStateOf<Int?>(null) }
     var tab by rememberSaveable { mutableStateOf("System Center") }
     var method by rememberSaveable { mutableStateOf(RootMethod.MAGISK) }
     var fromProviders by rememberSaveable { mutableStateOf(false) }
@@ -90,7 +93,7 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (name in listOf("System Center", "Providers", "Root installer", "Toolbox")) {
+            for (name in listOf("System Center", "Providers", "Root installer", "Toolbox", "Extensions")) {
                 FilterChip(selected = tab == name, onClick = {
                     fromProviders = false
                     tab = name
@@ -98,7 +101,12 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
             }
         }
         if (tab == "Toolbox") {
-            ToolboxPanel()
+            ToolboxPanel { tools = it }
+            return@Column
+        }
+        if (tab == "Extensions") {
+            ExtensionDashboard(reviews, { reviews = it }, tools, moduleCount,
+                results?.managers?.values?.count { it is Status.Visible }) { tab = it }
             return@Column
         }
         if (tab == "Providers") {
@@ -167,7 +175,7 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
             }
             ClientPanel(log)
             Column(anchor("Modules"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                ModulePanel(log, results?.managers, consent)
+                ModulePanel(log, results?.managers, consent) { moduleCount = it }
             }
             Column(anchor("Activity"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ActivityPanel(log)
@@ -210,7 +218,10 @@ private fun RootPanel(log: ActivityLog, consent: LocalConsent) {
 }
 
 @Composable
-private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?, consent: LocalConsent) {
+private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?, consent: LocalConsent, count: (Int?) -> Unit) {
+    LaunchedEffect(consent.blocked(LocalAction.MODULES)) {
+        if (consent.blocked(LocalAction.MODULES)) count(null)
+    }
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var scannedAt by remember { mutableLongStateOf(0L) }
@@ -225,10 +236,12 @@ private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?, conse
                 log.record(Event.MODULE_REQUEST)
                 attempted = true
                 snapshot = null
+                count(null)
                 scope.launch {
                     try {
                         val observed = runInterruptible(Dispatchers.IO) { scanModules() }
                         snapshot = observed
+                        if (!consent.blocked(LocalAction.MODULES)) count(observed?.takeUnless { it.incomplete }?.rows?.size)
                         log.record(when {
                             observed == null -> Event.MODULE_UNKNOWN
                             observed.incomplete -> Event.MODULE_PARTIAL
@@ -250,7 +263,7 @@ private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?, conse
             if (last.incomplete) Text("Partial list. Some entries were skipped or exceeded the limit.")
             last.rows.forEach { Text(it) }
             Text("Folder markers do not prove a module loaded. Scan again after changes.", color = muted)
-            TextButton(onClick = { snapshot = null; attempted = false }) { Text("Clear list") }
+            TextButton(onClick = { snapshot = null; count(null); attempted = false }) { Text("Clear list") }
         }
         attempted -> Text("Module access unverified. Permission, timeout or an unavailable folder may prevent a scan.")
     }
