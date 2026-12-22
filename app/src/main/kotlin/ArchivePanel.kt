@@ -60,6 +60,18 @@ internal fun ArchivePanel(scan: Snapshot?) {
         Text(info.comparison(scan))
         Text("Recognized paths · ${info.entries} total ZIP entries")
         Text(info.features.joinToString("\n").ifEmpty { "No recognized feature paths." })
+        var show by remember(info) { mutableStateOf(false) }
+        var search by remember(info) { mutableStateOf("") }
+        var page by remember(info, search) { mutableIntStateOf(0) }
+        TextButton(onClick = { show = !show }) { Text(if (show) "Hide files" else "Browse ZIP files") }
+        if (show) {
+            OutlinedTextField(search, { search = it.take(100) }, singleLine = true, label = { Text("Filter by file or extension") })
+            val matches = remember(info, search) { info.paths.filter { it.contains(search, ignoreCase = true) } }
+            Text("${matches.size} matching entries")
+            if (page > 0) TextButton(onClick = { page-- }) { Text("Previous 20") }
+            matches.drop(page * 20).take(20).forEach { Text(it) }
+            if ((page + 1) * 20 < matches.size) TextButton(onClick = { page++ }) { Text("Next 20") }
+        }
         SelectionContainer { Text("ZIP SHA-256\n${info.sha256}") }
         Text("Names and author are self-reported. Compare the checksum with a trusted source. This review cannot establish safety or compatibility.")
         TextButton(onClick = { archive = null }) { Text("Clear review") }
