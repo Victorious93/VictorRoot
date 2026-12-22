@@ -113,9 +113,11 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
             Installer(method)
             return@Column
         }
-        val consent = remember { LocalConsent() }
+        val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+        val consent = remember { LocalConsent(context, log) }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-            for (name in listOf("Access", "VictorSU", "Health", "Managers", "Modules", "Activity", "Device")) {
+            consent.OpenDashboard()
+            for (name in listOf("Access", "Health", "Managers", "Modules", "Activity", "Device")) {
                 TextButton(onClick = {
                     positions[name]?.let { y -> scope.launch { scroll.animateScrollTo(y) } }
                 }) { Text(name) }
@@ -187,7 +189,7 @@ private fun RootPanel(log: ActivityLog, consent: LocalConsent) {
     Text(if (busy) "Waiting for su…" else result?.title ?: "Root access unverified",
         style = MaterialTheme.typography.titleLarge)
     Text("Runs only id -u through su. Your manager may prompt or remember access. Choose a one-time grant if available.")
-    Button(enabled = !busy, onClick = {
+    Button(enabled = !busy && !consent.blocked(LocalAction.UID), onClick = {
         consent.ask(LocalAction.UID) {
             if (!busy) {
                 busy = true
@@ -204,7 +206,7 @@ private fun RootPanel(log: ActivityLog, consent: LocalConsent) {
                 }
             }
         }
-    }) { Text(if (busy) "Checking…" else "Check root access") }
+    }) { Text(if (busy) "Checking…" else if (consent.blocked(LocalAction.UID)) "UID check blocked in Superuser" else "Check root access") }
 }
 
 @Composable
@@ -216,7 +218,7 @@ private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?, conse
     var snapshot by remember { mutableStateOf<ModuleList?>(null) }
     Text("Root modules", style = MaterialTheme.typography.titleLarge)
     Text("Requests root separately to list up to 32 module folders and check disable and removal markers. Your manager may remember access.", color = muted)
-    OutlinedButton(enabled = !busy, onClick = {
+    OutlinedButton(enabled = !busy && !consent.blocked(LocalAction.MODULES), onClick = {
         consent.ask(LocalAction.MODULES) {
             if (!busy) {
                 busy = true
@@ -239,7 +241,7 @@ private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?, conse
                 }
             }
         }
-    }) { Text(if (busy) "Reading folders…" else "Scan modules with root") }
+    }) { Text(if (busy) "Reading folders…" else if (consent.blocked(LocalAction.MODULES)) "Scan blocked in Superuser" else "Scan modules with root") }
     val last = snapshot
     when {
         busy -> Text("Waiting for access for up to 20 seconds.")

@@ -172,7 +172,7 @@ Under **APatch**, choose **Check kernel configuration** and select a plain UTF-8
 
 ## 0.8.0 · VictorSU local approvals
 
-In System Center, **Check root access** and **Scan modules with root** now ask for local confirmation. Deny, allow once, or approve repeat taps on that same button for 15 minutes. Use **VictorSU** in the section shortcuts to see remaining time or revoke. No automatic runs occur.
+In System Center, **Check root access** and **Scan modules with root** now ask for local confirmation. Deny, allow once, or approve repeat taps on that same button for 15 minutes. Use **Superuser** in the section shortcuts to see remaining time or revoke. No automatic runs occur.
 
 These two controls do not grant root to other apps, alter your provider policy or cover separate recovery scans, marker changes and client version checks. The installed provider may still prompt or remember its own decisions. Leaving System Center or recreating its screen clears local approvals. Revocation affects future taps only.
 
@@ -181,3 +181,9 @@ These two controls do not grant root to other apps, alter your provider policy o
 Open **Toolbox** for a read-only inventory of 22 named utilities, including BusyBox and Toybox. Doctor checks the app’s PATH for duplicates, missing folders, command conflicts and unresolved links. Tap a command to see observed locations. Unseen means the app could not find an executable in the checked folders. Root and terminal environments can differ. This scan does not invoke the files, identify their versions or enumerate multicall applets.
 
 Under **System Center → Modules**, inspect a ZIP and choose **Browse ZIP files**. Search for paths such as webroot/, .apk or .dex. WebUI X configuration and web entry points are identified by filename only. No web content is rendered. See the [development plan](docs/TOOLBOX-ROADMAP.md).
+
+## 0.9.0 · Superuser
+
+In System Center, open **Superuser**. Block the UID check or module scan independently. A block survives reopening VictorRoot and cancels that action’s temporary approval. Unblocking restores the prompt. The screen also shows remaining time and lets you revoke future uses. Running commands can finish.
+
+If local activity logging is enabled, approval history shows local decisions from the shared 40-event log. Clear it under Activity. Provider responses are recorded separately from local consent. These controls cover two diagnostic buttons only. They do not grant root to other apps or block independent recovery, marker or version checks.

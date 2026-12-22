@@ -4,6 +4,24 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.*
 
 internal enum class Event(val title: String) {
+    LOCAL_UID_ONCE("UID check · Allowed once"),
+    LOCAL_UID_TIMED("UID check · Allowed for 15 minutes"),
+    LOCAL_UID_DENIED("UID check · Denied or dismissed"),
+    LOCAL_UID_EXPIRED("UID check · Prompt expired"),
+    LOCAL_UID_REUSE("UID check · Used current approval"),
+    LOCAL_UID_REVOKED("UID check · Revoked"),
+    LOCAL_UID_BLOCKED("UID check · Blocked request"),
+    LOCAL_UID_OFF("UID check · Blocked future requests"),
+    LOCAL_UID_ASK("UID check · Returned to ask each time"),
+    LOCAL_MODULES_ONCE("Module scan · Allowed once"),
+    LOCAL_MODULES_TIMED("Module scan · Allowed for 15 minutes"),
+    LOCAL_MODULES_DENIED("Module scan · Denied or dismissed"),
+    LOCAL_MODULES_EXPIRED("Module scan · Prompt expired"),
+    LOCAL_MODULES_REUSE("Module scan · Used current approval"),
+    LOCAL_MODULES_REVOKED("Module scan · Revoked"),
+    LOCAL_MODULES_BLOCKED("Module scan · Blocked request"),
+    LOCAL_MODULES_OFF("Module scan · Blocked future requests"),
+    LOCAL_MODULES_ASK("Module scan · Returned to ask each time"),
     SCAN("Dashboard scan completed"),
     VERSION_REQUEST("Version check requested"),
     VERSION_MATCH("Recognized client family"),
@@ -79,4 +97,19 @@ internal fun CheckResult.event(): Event = when (this) {
     CheckResult.DENIED -> Event.ROOT_DENIED
     CheckResult.TIMEOUT -> Event.ROOT_TIMEOUT
     else -> Event.ROOT_UNKNOWN
+}
+
+
+internal enum class LocalEvent { ONCE, TIMED, DENIED, EXPIRED, REUSE, REVOKED, BLOCKED, OFF, ASK }
+
+internal fun LocalAction.event(kind: LocalEvent): Event = when (kind) {
+    LocalEvent.ONCE -> if (this == LocalAction.UID) Event.LOCAL_UID_ONCE else Event.LOCAL_MODULES_ONCE
+    LocalEvent.TIMED -> if (this == LocalAction.UID) Event.LOCAL_UID_TIMED else Event.LOCAL_MODULES_TIMED
+    LocalEvent.DENIED -> if (this == LocalAction.UID) Event.LOCAL_UID_DENIED else Event.LOCAL_MODULES_DENIED
+    LocalEvent.EXPIRED -> if (this == LocalAction.UID) Event.LOCAL_UID_EXPIRED else Event.LOCAL_MODULES_EXPIRED
+    LocalEvent.REUSE -> if (this == LocalAction.UID) Event.LOCAL_UID_REUSE else Event.LOCAL_MODULES_REUSE
+    LocalEvent.REVOKED -> if (this == LocalAction.UID) Event.LOCAL_UID_REVOKED else Event.LOCAL_MODULES_REVOKED
+    LocalEvent.BLOCKED -> if (this == LocalAction.UID) Event.LOCAL_UID_BLOCKED else Event.LOCAL_MODULES_BLOCKED
+    LocalEvent.OFF -> if (this == LocalAction.UID) Event.LOCAL_UID_OFF else Event.LOCAL_MODULES_OFF
+    LocalEvent.ASK -> if (this == LocalAction.UID) Event.LOCAL_UID_ASK else Event.LOCAL_MODULES_ASK
 }
