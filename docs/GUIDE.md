@@ -148,3 +148,9 @@ The installer keeps the result in memory for the last imported image digest. It 
 Providers.kt groups known package IDs by method. Shizuku remains in System Center. The client version probe runs only when explicitly selected. ProviderChecks.kt limits configuration input to 2 MiB and rejects binary, invalid UTF-8 and conflicting settings. The result is an observation about a selected file, never permission to modify the device.
 
 On a test phone, open each method, rotate and return with Back. Check cancellation, inaccessible documents and missing settings. Confirm no superuser prompt appears during navigation or configuration inspection. The module marker actions introduced in PR #14 are separate privileged operations requiring a recovery plan and confirmation.
+
+## 0.8.0 · Local approval scope
+
+VictorPolicy.kt consumes each in-memory request at most once and scopes timed approvals to a single local action. LocalConsent in VictorControls.kt dispatches the exact UI callback after approval. Prompts expire after 60 seconds. Elapsed time includes sleep. The provider still enforces superuser access. No external IPC or persistent grants are exposed.
+
+Check denial, Back dismissal, rotation, tab changes and independent expiry on a test phone. Verify no root prompt after denial, no automatic rerun on resume, and independent confirmations for marker changes. Unit tests cover replay, competing responses, timeout, expiry and revocation. Device validation remains pending.

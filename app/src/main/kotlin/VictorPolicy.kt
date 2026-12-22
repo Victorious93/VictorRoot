@@ -1,0 +1,40 @@
+package com.victorious.victorroot
+
+internal enum class LocalAction(val label: String) {
+    UID("Check root access"),
+    MODULES("Scan module folders")
+}
+
+internal enum class Decision { DENY, ONCE, FIFTEEN_MINUTES }
+
+// One foreground dashboard owns one policy. No caller-controlled commands or persisted grants.
+internal class VictorPolicy(private val clock: () -> Long) {
+    class Request internal constructor(val action: LocalAction, internal val created: Long)
+    private var pending: Request? = null
+    private val starts = mutableMapOf<LocalAction, Long>()
+
+    @Synchronized fun remaining(action: LocalAction): Long {
+        val start = starts[action] ?: return 0
+        val age = clock() - start
+        if (age in 0L until 900_000L) return 900_000L - age
+        starts.remove(action)
+        return 0
+    }
+
+    @Synchronized fun request(action: LocalAction): Request =
+        Request(action, clock()).also { pending = it }
+
+    @Synchronized fun decide(request: Request, decision: Decision): Boolean {
+        if (pending !== request) return false
+        pending = null
+        val now = clock()
+        if (decision == Decision.DENY || now - request.created !in 0L until 60_000L) return false
+        if (decision == Decision.FIFTEEN_MINUTES) starts[request.action] = now
+        return true
+    }
+
+    @Synchronized fun revoke(action: LocalAction) {
+        starts.remove(action)
+        if (pending?.action == action) pending = null
+    }
+}

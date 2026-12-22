@@ -109,8 +109,9 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
             Installer(method)
             return@Column
         }
+        val consent = remember { LocalConsent() }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-            for (name in listOf("Access", "Health", "Managers", "Modules", "Activity", "Device")) {
+            for (name in listOf("Access", "VictorSU", "Health", "Managers", "Modules", "Activity", "Device")) {
                 TextButton(onClick = {
                     positions[name]?.let { y -> scope.launch { scroll.animateScrollTo(y) } }
                 }) { Text(name) }
@@ -122,7 +123,10 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
             Spacer(Modifier.height(2.dp))
             Column(anchor("Access").fillMaxWidth().background(Color(0xFF14332F), MaterialTheme.shapes.large)
                 .padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                RootPanel(log)
+                RootPanel(log, consent)
+            }
+            Column(anchor("VictorSU"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                consent.Controls()
             }
             Text("System health", anchor("Health"), style = type.titleLarge)
             Text("Battery temperature and system thermal stress are separate readings. Boot values come from Android properties and may be hidden. They do not verify device integrity.", color = muted)
@@ -157,7 +161,7 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
             }
             ClientPanel(log)
             Column(anchor("Modules"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                ModulePanel(log, results?.managers)
+                ModulePanel(log, results?.managers, consent)
             }
             Column(anchor("Activity"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ActivityPanel(log)
@@ -171,7 +175,7 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
 }
 
 @Composable
-private fun RootPanel(log: ActivityLog) {
+private fun RootPanel(log: ActivityLog, consent: LocalConsent) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<CheckResult?>(null) }
@@ -180,17 +184,19 @@ private fun RootPanel(log: ActivityLog) {
         style = MaterialTheme.typography.titleLarge)
     Text("Runs only id -u through su. Your manager may prompt or remember access. Choose a one-time grant if available.")
     Button(enabled = !busy, onClick = {
-        if (!busy) {
-            busy = true
-            log.record(Event.ROOT_REQUEST)
-            result = null
-            scope.launch {
-                try {
-                    val outcome = runInterruptible(Dispatchers.IO) { checkRoot() }
-                    result = outcome
-                    log.record(outcome.event())
-                } finally {
-                    busy = false
+        consent.ask(LocalAction.UID) {
+            if (!busy) {
+                busy = true
+                log.record(Event.ROOT_REQUEST)
+                result = null
+                scope.launch {
+                    try {
+                        val outcome = runInterruptible(Dispatchers.IO) { checkRoot() }
+                        result = outcome
+                        log.record(outcome.event())
+                    } finally {
+                        busy = false
+                    }
                 }
             }
         }
@@ -198,7 +204,7 @@ private fun RootPanel(log: ActivityLog) {
 }
 
 @Composable
-private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?) {
+private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?, consent: LocalConsent) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var scannedAt by remember { mutableLongStateOf(0L) }
@@ -207,23 +213,25 @@ private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?) {
     Text("Root modules", style = MaterialTheme.typography.titleLarge)
     Text("Requests root separately to list up to 32 module folders and check disable and removal markers. Your manager may remember access.", color = muted)
     OutlinedButton(enabled = !busy, onClick = {
-        if (!busy) {
-            busy = true
-            log.record(Event.MODULE_REQUEST)
-            attempted = true
-            snapshot = null
-            scope.launch {
-                try {
-                    val observed = runInterruptible(Dispatchers.IO) { scanModules() }
-                    snapshot = observed
-                    log.record(when {
-                        observed == null -> Event.MODULE_UNKNOWN
-                        observed.incomplete -> Event.MODULE_PARTIAL
-                        else -> Event.MODULE_READ
-                    })
-                    scannedAt = System.currentTimeMillis()
-                } finally {
-                    busy = false
+        consent.ask(LocalAction.MODULES) {
+            if (!busy) {
+                busy = true
+                log.record(Event.MODULE_REQUEST)
+                attempted = true
+                snapshot = null
+                scope.launch {
+                    try {
+                        val observed = runInterruptible(Dispatchers.IO) { scanModules() }
+                        snapshot = observed
+                        log.record(when {
+                            observed == null -> Event.MODULE_UNKNOWN
+                            observed.incomplete -> Event.MODULE_PARTIAL
+                            else -> Event.MODULE_READ
+                        })
+                        scannedAt = System.currentTimeMillis()
+                    } finally {
+                        busy = false
+                    }
                 }
             }
         }
