@@ -175,3 +175,9 @@ Under **APatch**, choose **Check kernel configuration** and select a plain UTF-8
 In System Center, **Check root access** and **Scan modules with root** now ask for local confirmation. Deny, allow once, or approve repeat taps on that same button for 15 minutes. Use **VictorSU** in the section shortcuts to see remaining time or revoke. No automatic runs occur.
 
 These two controls do not grant root to other apps, alter your provider policy or cover separate recovery scans, marker changes and client version checks. The installed provider may still prompt or remember its own decisions. Leaving System Center or recreating its screen clears local approvals. Revocation affects future taps only.
+
+## 0.8.0 · Toolbox and module review
+
+Open **Toolbox** for a read-only inventory of 22 named utilities, including BusyBox and Toybox. Doctor checks the app’s PATH for duplicates, missing folders, command conflicts and unresolved links. Tap a command to see observed locations. Unseen means the app could not find an executable in the checked folders. Root and terminal environments can differ. This scan does not invoke the files, identify their versions or enumerate multicall applets.
+
+Under **System Center → Modules**, inspect a ZIP and choose **Browse ZIP files**. Search for paths such as webroot/, .apk or .dex. WebUI X configuration and web entry points are identified by filename only. No web content is rendered. See the [development plan](docs/TOOLBOX-ROADMAP.md).

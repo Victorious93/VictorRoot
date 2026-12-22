@@ -7,7 +7,7 @@ import java.util.zip.ZipFile
 
 internal data class ModuleArchive(
     val id: String, val name: String, val version: String, val author: String,
-    val entries: Int, val features: List<String>, val sha256: String
+    val entries: Int, val features: List<String>, val sha256: String, val paths: List<String>
 ) {
     fun comparison(scan: Snapshot?): String = when {
         scan == null -> "No complete module scan available."
@@ -68,6 +68,17 @@ internal fun inspectArchive(dir: File, input: InputStream): ModuleArchive {
                 require(key.split('/').none { it.isBlank() || it == "." || it == ".." })
                 require(seen.add(key.lowercase()))
                 names.add(path)
+                if (!entry.isDirectory) {
+                    when (path.lowercase().substringAfterLast('.', "")) {
+                        "apk" -> features.add("Android packages")
+                        "dex" -> features.add("DEX code")
+                        "so" -> features.add("Native libraries")
+                        "sh" -> features.add("Shell scripts")
+                        "js", "mjs" -> features.add("JavaScript")
+                    }
+                    if (path == "webroot/config.mmrl.json") features.add("WebUI X configuration")
+                    if (path == "webroot/index.html") features.add("WebUI start page")
+                }
                 for ((pattern, label) in featurePaths) {
                     if (path == pattern || (pattern.endsWith('/') && path.startsWith(pattern))) features.add(label)
                 }
@@ -99,7 +110,7 @@ internal fun inspectArchive(dir: File, input: InputStream): ModuleArchive {
             val id = requireNotNull(fields["id"])
             require(id.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")))
             ModuleArchive(id, field("name"), field("version"), field("author"),
-                names.size, features.sorted(), digest.digest().joinToString("") { "%02x".format(it) })
+                names.size, features.sorted(), digest.digest().joinToString("") { "%02x".format(it) }, names.sorted())
         }
     } finally {
         temp.delete()

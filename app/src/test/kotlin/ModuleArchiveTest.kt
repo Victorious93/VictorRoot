@@ -27,12 +27,21 @@ class ModuleArchiveTest {
         assertEquals("demo", result.id)
         assertEquals("A=B", result.author)
         assertEquals("1.2", result.version)
-        assertEquals(listOf("Service script", "Zygisk files"), result.features)
+        assertEquals(listOf("Native libraries", "Service script", "Shell scripts", "Zygisk files"), result.features)
         assertEquals(MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }, result.sha256)
         assertTrue(result.comparison(null).contains("No complete"))
         assertTrue(result.comparison(Snapshot(1L, mapOf("demo" to DISABLED))).contains(DISABLED))
         assertTrue(result.comparison(Snapshot(1L, mapOf("other" to PRESENT))).contains("absent"))
         assertEquals(0, dir.listFiles()!!.size)
+    }
+
+    @Test fun identifiesWebFilesWithoutOpeningThem(@TempDir dir: File) {
+        val data = archive("module.prop" to "id=sample", "webroot/config.mmrl.json" to "invalid",
+            "webroot/index.html" to "", "lib/classes.dex" to "", "demo.APK" to "")
+        val info = inspectArchive(dir, data.inputStream())
+        assertTrue(info.features.containsAll(listOf("WebUI X configuration", "WebUI start page", "DEX code", "Android packages")))
+        assertEquals(5, info.paths.size)
+        assertEquals(info.paths.sorted(), info.paths)
     }
 
     @Test fun rejectsInvalidMetadata(@TempDir dir: File) {

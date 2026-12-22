@@ -90,12 +90,16 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (name in listOf("System Center", "Providers", "Root installer")) {
+            for (name in listOf("System Center", "Providers", "Root installer", "Toolbox")) {
                 FilterChip(selected = tab == name, onClick = {
                     fromProviders = false
                     tab = name
                 }, label = { Text(name) })
             }
+        }
+        if (tab == "Toolbox") {
+            ToolboxPanel()
+            return@Column
         }
         if (tab == "Providers") {
             Providers(results?.managers, log) {
