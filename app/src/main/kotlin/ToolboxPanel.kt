@@ -11,14 +11,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 
 @Composable
-internal fun ToolboxPanel() {
+internal fun ToolboxPanel(summary: (String?) -> Unit) {
     var revision by remember { mutableIntStateOf(0) }
     var report by remember { mutableStateOf<ToolboxReport?>(null) }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf("All") }
     var expanded by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(revision) {
-        report = runInterruptible(Dispatchers.IO) { scanToolbox(System.getenv("PATH")) }
+        summary(null)
+        val data = runInterruptible(Dispatchers.IO) { scanToolbox(System.getenv("PATH")) }
+        report = data
+        summary("Last Toolbox scan · ${data.rows.count { it.visible.isNotEmpty() }} of ${data.rows.size} visible · ${data.findings.size} findings")
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {

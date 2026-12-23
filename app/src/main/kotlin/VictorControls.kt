@@ -86,6 +86,8 @@ internal class LocalConsent(context: Context, private val log: ActivityLog) {
                         Text("Blocks survive restarts. Unblocking returns to asking each time. Blocking or revoking cannot stop a command already running.")
                         ApprovalRows(true)
                         HorizontalDivider()
+                        IdentityPanel()
+                        HorizontalDivider()
                         Text("Approval history", style = MaterialTheme.typography.titleLarge)
                         Text("Local decisions only. Provider results appear in Local activity. History shares the 40-event limit.")
                         val history = log.entries.filter { it.event.name.startsWith("LOCAL_") }
