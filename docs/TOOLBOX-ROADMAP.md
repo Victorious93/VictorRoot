@@ -1,5 +1,7 @@
 # VictorRoot diagnostics and extensions
 
+See the [Modification Center roadmap](MODIFICATION-ROADMAP.md) for framework ownership, delivery order and device tests.
+
 ## Current scope
 
 0.8.0 introduces command discovery, PATH checks, and a searchable static module inventory. Keep root provider integration and independent authorization as parallel work. No ObsidianBox binaries or MMRL source are bundled.

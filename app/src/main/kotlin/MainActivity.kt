@@ -227,6 +227,7 @@ private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?, conse
     var scannedAt by remember { mutableLongStateOf(0L) }
     var attempted by remember { mutableStateOf(false) }
     var snapshot by remember { mutableStateOf<ModuleList?>(null) }
+    ModificationGuide()
     Text("Root modules", style = MaterialTheme.typography.titleLarge)
     Text("Requests root separately to list up to 32 module folders and check disable and removal markers. Your manager may remember access.", color = muted)
     OutlinedButton(enabled = !busy && !consent.blocked(LocalAction.MODULES), onClick = {
@@ -271,4 +272,22 @@ private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?, conse
     HistoryPanel(observed, modules = true)
     ModulePlanPanel(observed, managers, log)
     ArchivePanel(observed)
+}
+
+@Composable
+private fun ModificationGuide() {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var system by rememberSaveable { mutableStateOf(false) }
+    OutlinedButton(onClick = { expanded = !expanded }) {
+        Text(if (expanded) "Close modification guide" else "Compare modification options")
+    }
+    if (!expanded) return
+    val sdk = android.os.Build.VERSION.SDK_INT
+    Text("Modification Center · Android API $sdk", style = MaterialTheme.typography.titleMedium)
+    Text("Offline guidance only. Root, Zygisk and module compatibility remain unverified.")
+    TextButton(onClick = { system = !system }) {
+        Text(if (system) "Show one app without root" else "Show system modifications")
+    }
+    Text(if (system) "System modifications" else "One app without root", style = MaterialTheme.typography.titleSmall)
+    Text(modificationAdvice(sdk, system))
 }
