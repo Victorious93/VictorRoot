@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.victorious.extensions.Content
 import com.victorious.extensions.Manifest
+import com.victorious.extensions.publisherControls
 import com.victorious.extensions.PackageSource
 import com.victorious.extensions.VictorExtensions
 import java.io.IOException
@@ -89,12 +90,13 @@ internal fun ExtensionDashboard(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) load { selected(context, uris) }
     }
+    val publisher = publisherControls(packages)
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp),
         contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("Extensions", style = MaterialTheme.typography.headlineMedium)
             Text("Review VictorRoot cards, themes and diagnostic flows. Select dependencies together. Up to 128 files, 64 KiB each.")
-            Text("Preview only · Publisher unverified · No access granted")
+            Text("Preview only · No access granted")
             Button(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) { Text("Review packages") }
             OutlinedButton(enabled = !busy, onClick = {
                 load { demoFiles.map { name -> PackageSource(name) { context.assets.open("extensions/$name") } } }
@@ -113,6 +115,7 @@ internal fun ExtensionDashboard(
             Text("Summaries use earlier scans. No extension code runs. Clear this session or restart to discard the review.")
             TextButton(onClick = { expanded = null; replace(emptyList()) }) { Text("Clear review") }
         }
+        if (packages.isNotEmpty()) item { publisher() }
         items(packages, key = { it.id }) { pkg ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

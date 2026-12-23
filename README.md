@@ -201,3 +201,9 @@ These checks never grant privileges or establish the identity of an incoming cal
 Scroll the top tabs to **Extensions**. Try the built-in examples or select .vext, .vtheme and .vflow documents together with all exact dependencies. VictorRoot checks schema, host, declared capabilities, dependency order and original file digests. Each selection replaces the previous review. If any file fails, no partial list appears.
 
 Open Toolbox and return to see its summary. The module count comes only from an earlier complete System Center scan in this session. Clearing that list removes the count. No extension receives data, executes steps, installs a theme or triggers root. Verify SHA-256 against a trusted source separately. Reviews stay in memory across tab changes and are discarded on activity recreation.
+
+## Optional publisher check
+
+After reviewing a VictorExtensions batch, choose a P-256 DER public key for each package ID. Confirm the displayed SHA-256 fingerprint using a trusted independent source. Select every original file together with its detached signature, named by appending .sig to the entire filename. For example, select health.vext and health.vext.sig. Use distinct filenames.
+
+Verification checks all dependencies and compares the signed bytes with the digests in the open preview. Revoke any key to invalidate the batch. Keys are retained only for this review. Leaving the screen, replacing the selection or recreating the activity discards trust. This does not execute packages, verify real-world identities or grant permissions. [Publisher tooling and signature format](https://github.com/Victorious93/victorious-fleet/blob/677f93ff6d8f3fd0f23cb4ba73614c43268ef954/victor-extensions/PUBLISHERS.md).
