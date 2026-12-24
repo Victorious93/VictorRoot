@@ -17,7 +17,7 @@ internal val rootManagerNames = managers.filter { manager ->
 }.map { it.name }.toSet()
 
 sealed interface Status {
-    data class Visible(val version: String?) : Status
+    data class Visible(val version: String?, val updatedAt: Long? = null) : Status
     data object Unseen : Status
     data object Restricted : Status
 }

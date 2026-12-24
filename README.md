@@ -18,6 +18,8 @@ Choose **Compare all three methods** after inspecting an image. The cards show p
 
 VictorRoot checks common IDs for Magisk, KernelSU, KernelSU Next, APatch, [FolkPatch](https://github.com/Victorious93/FolkPatch/blob/0f3f42ba02d6441dbbeb247f34c0f5eabc14e393/app/build.gradle.kts), SukiSU Nova and Shizuku. Shizuku can run through ADB. Multiple matches are shown independently. FolkPatch uses the installed ID `me.yuki.folk` even though its source namespace is `me.bmax.apatch`. Visibility does not select an installer route. The scan runs on resume or when you tap Scan again. Results stay in memory.
 
+When a scan detects a change in root manager visibility, version, or Android's package update timestamp, earlier root, client and module observations become stale. Returning to the previous package set does not revive them. Repeat the relevant check to refresh it. Extensions lose the previous module count. Shizuku changes alone do not invalidate these results. This comparison cannot identify the active provider or detect every package replacement.
+
 ## System health
 
 Each scan checks SELinux with unprivileged `/system/bin/getenforce` and refreshes battery level and charging state, system RAM, space on the app’s storage volume and Android’s thermal status (Android 10+). These readings stay in memory unless you save them. A blocked or missing reading says nothing about device health. Scanning never requests root.

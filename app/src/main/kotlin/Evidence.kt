@@ -18,7 +18,26 @@ internal enum class EvidenceKind(val label: String, val source: String?) {
     FRAMEWORK("Framework activation", null)
 }
 
-internal data class Observation(val value: String, val at: Long, val managers: Set<String>)
+internal data class Observation(
+    val value: String,
+    val at: Long,
+    val managers: Set<String>,
+    val snapshot: Map<String, Status>?,
+    val stale: Boolean = false
+)
+
+private fun managerSnapshot(scan: Map<Manager, Status>?) =
+    scan?.filterKeys { it.name in rootManagerNames }?.mapKeys { it.key.id }
+
+// A subsequent return to the same package set must not revive old scan results.
+internal fun invalidateChangedManagers(
+    log: Map<EvidenceKind, Observation>, scan: Map<Manager, Status>?
+): Map<EvidenceKind, Observation> {
+    val current = managerSnapshot(scan) ?: return log
+    return log.mapValues { (_, item) ->
+        if (item.stale || item.snapshot == current) item else item.copy(stale = true)
+    }
+}
 
 internal enum class EvidenceState(val label: String) { OBSERVED("Observed"), STALE("Stale"), UNKNOWN("Unknown") }
 
@@ -31,13 +50,14 @@ internal fun visibleRootManagers(managers: Map<Manager, Status>?): Set<String>? 
 internal fun observe(log: Map<EvidenceKind, Observation>, kind: EvidenceKind, value: String,
                      at: Long, managers: Map<Manager, Status>?): Map<EvidenceKind, Observation> {
     require(kind.source != null && kind != EvidenceKind.MANAGER)
-    return log + (kind to Observation(value, at, visibleRootManagers(managers) ?: emptySet()))
+    return log + (kind to Observation(value, at, visibleRootManagers(managers) ?: emptySet(), managerSnapshot(managers)))
 }
 
 internal fun evidenceRows(log: Map<EvidenceKind, Observation>, managers: Map<Manager, Status>?, scanTime: Long?): List<EvidenceRow> {
     val now = visibleRootManagers(managers)
+    val checked = invalidateChangedManagers(log, managers)
     return EvidenceKind.entries.map { kind ->
-        val item = log[kind]
+        val item = checked[kind]
         when {
             kind.source == null -> EvidenceRow(kind, EvidenceState.UNKNOWN, "VictorRoot has no check for this yet.")
             kind == EvidenceKind.MANAGER -> if (now == null || scanTime == null) {
@@ -45,8 +65,8 @@ internal fun evidenceRows(log: Map<EvidenceKind, Observation>, managers: Map<Man
             } else EvidenceRow(kind, EvidenceState.OBSERVED,
                 (now.sorted().joinToString().ifEmpty { "No known root manager app visible" }) + " · ${Date(scanTime)}")
             item == null -> EvidenceRow(kind, EvidenceState.UNKNOWN, "Not checked since VictorRoot started.")
-            now != null && now != item.managers -> EvidenceRow(kind, EvidenceState.STALE,
-                "${item.value} · ${Date(item.at)}. Visible manager apps changed since, so check again.")
+            item.stale -> EvidenceRow(kind, EvidenceState.STALE,
+                "${item.value} · ${Date(item.at)}. Manager visibility or package details changed. Run this check again.")
             else -> EvidenceRow(kind, EvidenceState.OBSERVED, "${item.value} · ${Date(item.at)}")
         }
     }

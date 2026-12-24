@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
 
     @Suppress("DEPRECATION")
     private fun lookup(id: String): Status = try {
-        Status.Visible(packageManager.getPackageInfo(id, 0).versionName)
+        packageManager.getPackageInfo(id, 0).let { Status.Visible(it.versionName, it.lastUpdateTime) }
     } catch (_: PackageManager.NameNotFoundException) {
         Status.Unseen
     }
@@ -73,6 +73,10 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
     var tools by remember { mutableStateOf<String?>(null) }
     var moduleCount by remember { mutableStateOf<Int?>(null) }
     var evidence by remember { mutableStateOf(emptyMap<EvidenceKind, Observation>()) }
+    LaunchedEffect(results) {
+        evidence = invalidateChangedManagers(evidence, results?.managers)
+        if (evidence[EvidenceKind.MODULES]?.stale == true) moduleCount = null
+    }
     fun record(kind: EvidenceKind, value: String) {
         evidence = observe(evidence, kind, value, System.currentTimeMillis(), results?.managers)
     }
