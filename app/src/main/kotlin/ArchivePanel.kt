@@ -60,6 +60,22 @@ internal fun ArchivePanel(scan: Snapshot?) {
         Text(info.comparison(scan))
         Text("Recognized paths · ${info.entries} total ZIP entries")
         Text(info.features.joinToString("\n").ifEmpty { "No recognized feature paths." })
+        info.webPreview?.let { preview ->
+            var visible by remember(info) { mutableStateOf(false) }
+            TextButton(onClick = { visible = !visible }) {
+                Text(if (visible) "Hide WebUI outline" else "Preview WebUI")
+            }
+            if (visible) {
+                Text("Static outline · Untrusted page text. Scripts, links and controls are inactive.")
+                Card {
+                    androidx.compose.foundation.layout.Column {
+                        Text(preview.title, style = MaterialTheme.typography.titleMedium)
+                        preview.lines.forEach { Text(it) }
+                    }
+                }
+                Text("End of page outline")
+            }
+        }
         var show by remember(info) { mutableStateOf(false) }
         var search by remember(info) { mutableStateOf("") }
         var page by remember(info, search) { mutableIntStateOf(0) }

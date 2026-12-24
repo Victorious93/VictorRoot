@@ -7,7 +7,8 @@ import java.util.zip.ZipFile
 
 internal data class ModuleArchive(
     val id: String, val name: String, val version: String, val author: String,
-    val entries: Int, val features: List<String>, val sha256: String, val paths: List<String>
+    val entries: Int, val features: List<String>, val sha256: String, val paths: List<String>,
+    val webPreview: WebPreview? = null
 ) {
     fun comparison(scan: Snapshot?): String = when {
         scan == null -> "No complete module scan available."
@@ -36,7 +37,7 @@ private fun checkReading() {
     if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
 }
 
-// Read only metadata. No entry name is used as a filesystem path.
+// Read metadata and a bounded static WebUI outline. No entry name is used as a filesystem path.
 internal fun inspectArchive(dir: File, input: InputStream): ModuleArchive {
     val temp = File.createTempFile("module-review-", ".zip", dir)
     try {
@@ -110,7 +111,7 @@ internal fun inspectArchive(dir: File, input: InputStream): ModuleArchive {
             val id = requireNotNull(fields["id"])
             require(id.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")))
             ModuleArchive(id, field("name"), field("version"), field("author"),
-                names.size, features.sorted(), digest.digest().joinToString("") { "%02x".format(it) }, names.sorted())
+                names.size, features.sorted(), digest.digest().joinToString("") { "%02x".format(it) }, names.sorted(), readWebPreview(zip))
         }
     } finally {
         temp.delete()
