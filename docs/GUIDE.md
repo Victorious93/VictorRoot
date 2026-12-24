@@ -68,7 +68,7 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | 2026-12-24 | Guide refresh, checkpoint export and import | Merged in PR #30, #31 |
 | 2026-12-24 | Readiness check (Toolbox roadmap 0.9) | Merged in PR #32 |
 | 2026-12-24 | Root evidence panel (Modification roadmap step 2, first part) | Merged in PR #34 |
-| 2026-12-24 | Optional module catalog (Toolbox roadmap 0.13), first INTERNET permission | In PR, waiting on CI |
+| 2026-12-24 | Optional module catalog (Toolbox roadmap 0.13), first INTERNET permission | Merged in PR #35 |
 
 Every row above passed CI (unit tests and debug APK). None has been run on a phone yet. The device checklists in this guide are the outstanding verification.
 
