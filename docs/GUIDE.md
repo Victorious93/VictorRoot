@@ -13,6 +13,7 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | History | `History.kt`, `HistoryPanel.kt` | Separate, manual health and complete module baselines. Five each in noBackupFilesDir. Serialized IO and atomic replacement. No manager versions, UID results or raw commands stored. |
 | Local review | `Review.kt`, `ReviewPanel.kt` | Fixed suggestions and previewed text sharing. Only scan time and predefined categories cross the boundary. |
 | Client family and local activity | `Diagnostics.kt`, `ActivityPanel.kt`, `ActivityLog.kt` | Explicit version check, optional private event history. No access policy derived from family labels. |
+| Module release comparison | `ModuleUpdate.kt`, `ArchivePanel.kt` | Per-file SHA-256 of two reviewed ZIPs (256 MiB inflated cap each), added/removed/changed lists, versionCode direction and new feature labels. In memory only. Tests in `ModuleUpdateTest.kt`. |
 | Module recovery | `ModulePlan.kt`, `ModulePlanPanel.kt` | Single private recovery baseline. The owner can switch one module through their manager or the confirmed marker action in MarkerChange.kt. Explicit readback checks all markers independently of dashboard history. |
 | Diagnostics | `app/src/main/kotlin/Diagnostics.kt` | Unprivileged SELinux status and a separately requested module folder snapshot. No privileged scan on resume. |
 | System health | `app/src/main/kotlin/SystemHealth.kt` | Independent Android readings on the scan worker. Unit coverage in `SystemHealthTest.kt`. Device verification pending. |
@@ -194,3 +195,16 @@ Under System Center → Superuser, choose **Limit to one-time approvals** for ei
 In App identity, save an independently verified reference and choose which action requires it. Clear an existing requirement before assigning a different package. Previous shared requirements carry over to both actions when upgrading in place. Changing requirements or failing a check clears both timers. Forgetting a reference leaves linked actions locked. These rules apply only to VictorRoot’s two local diagnostics.
 
 To check persistence, assign different packages, limit one action to single use, restart and check both rows. Forget one reference and verify that only the linked action fails its identity check. Clear that requirement and verify the other remains after restarting.
+
+## Module release comparison
+
+Toolbox roadmap item 0.10, first part. `inspectArchive` now also hashes every file entry and records a numeric `versionCode` when module.prop has one. Entry bytes must match the ZIP directory's size and CRC, so a tampered or damaged entry fails the whole review as unreadable. Hashing stops once 256 MiB of inflated content has been read; the review still shows, but file comparison is reported as unavailable. `compareModules` only compares archives with the same module ID.
+
+Not done: dependency and conflict checks. module.prop has no common dependency field across Magisk, KernelSU and APatch that I could confirm, so nothing is guessed. Duplicate IDs across installed modules are already impossible within one modules folder.
+
+Device test
+
+1. Review a module ZIP, then compare it with itself. Expect identical contents.
+2. Compare with a newer release of the same module. Check the added, removed and changed counts against a desktop unzip and `sha256sum`. Changed scripts should be listed first.
+3. Compare with an older release and confirm the downgrade note. Compare with a different module and confirm files are not compared.
+4. Cancel during a large comparison, rotate the screen and clear the review. Confirm no root prompt appears and the app cache holds no leftover module-review files.
