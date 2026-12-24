@@ -1,5 +1,7 @@
 package com.victorious.victorroot
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,16 +23,21 @@ internal fun reviewCandidates(base: Snapshot, current: Snapshot): List<String> =
 
 @Composable
 internal fun CheckpointPanel(current: Snapshot?) {
-    val file = File(LocalContext.current.filesDir, "module-checkpoints.bin")
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    val file = File(context.filesDir, "module-checkpoints.bin")
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
-    var base by remember { mutableStateOf<Snapshot?>(null) }
+    var all by remember { mutableStateOf<List<Snapshot>>(emptyList()) }
+    var index by remember { mutableIntStateOf(0) }
+    var note by remember { mutableStateOf("") }
     var clear by remember { mutableStateOf(false) }
 
     suspend fun refresh(action: () -> List<Snapshot>) {
         try {
-            base = withContext(Dispatchers.IO) { action().firstOrNull() }
+            all = withContext(Dispatchers.IO) { action() }
+            index = 0
             failed = false
         } catch (e: java.io.IOException) {
             failed = true
@@ -40,16 +47,68 @@ internal fun CheckpointPanel(current: Snapshot?) {
             busy = false
         }
     }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        val chosen = all.getOrNull(index)
+        if (uri == null || chosen == null || busy) return@rememberLauncherForActivityResult
+        busy = true
+        note = ""
+        scope.launch {
+            note = try {
+                withContext(Dispatchers.IO) {
+                    val bytes = encodeCheckpoint(chosen)
+                    (resolver.openOutputStream(uri, "wt") ?: throw java.io.IOException()).use { it.write(bytes) }
+                    val back = (resolver.openInputStream(uri) ?: throw java.io.IOException()).use { readBounded(it) }
+                    if (!back.contentEquals(bytes) || decodeCheckpoint(back) != chosen) throw java.io.IOException()
+                }
+                "Exported and read back. Keep a copy off this phone."
+            } catch (e: java.io.IOException) {
+                "Export failed or could not be read back. The file may be incomplete. Delete it and try again."
+            } catch (e: SecurityException) {
+                "Export failed. The file location refused access."
+            } catch (e: IllegalArgumentException) {
+                "Export failed. The checkpoint holds an unexpected entry."
+            } finally {
+                busy = false
+            }
+        }
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null || busy || failed) return@rememberLauncherForActivityResult
+        busy = true
+        note = ""
+        scope.launch {
+            try {
+                val snapshot = withContext(Dispatchers.IO) {
+                    decodeCheckpoint((resolver.openInputStream(uri) ?: throw java.io.IOException()).use { readBounded(it) })
+                }
+                refresh { History.save(file, snapshot) }
+                note = if (failed) "Import failed. Checkpoint storage is unavailable."
+                    else "Imported a checkpoint from ${Date(snapshot.time)}. It came from a file, so check it matches a boot you trust."
+            } catch (e: IllegalArgumentException) {
+                note = "Not a VictorRoot checkpoint file, or it was edited. Nothing was imported."
+            } catch (e: java.io.IOException) {
+                note = "Could not read the file. Checkpoint files are at most 8 KiB."
+            } catch (e: SecurityException) {
+                note = "File access denied."
+            } finally {
+                busy = false
+            }
+        }
+    }
     LaunchedEffect(Unit) { refresh { History.read(file) } }
     Text("Recovery checkpoint", style = MaterialTheme.typography.titleMedium)
-    Text("Save a complete scan after a stable boot. Up to five scans stay on this device separately from history. Only the latest is used. This cannot restore files or rescue a bootloop.")
-    val saved = base
+    Text("Save a complete scan after a stable boot. Up to five scans stay on this device separately from history. Export one to keep it after a reinstall. This cannot restore files or rescue a bootloop.")
+    val saved = all.getOrNull(index)
     when {
         busy -> Text("Updating checkpoint…")
         failed -> Text("Checkpoint unavailable. Clear checkpoints to start again.")
         saved == null -> Text("No checkpoint saved.")
         else -> {
-            Text("Stable scan · ${Date(saved.time)}")
+            Text("Stable scan · ${Date(saved.time)}" + if (all.size > 1) " · ${index + 1} of ${all.size}, newest first" else "")
+            if (all.size > 1) Row {
+                TextButton(enabled = index > 0, onClick = { index-- }) { Text("Newer") }
+                TextButton(enabled = index < all.size - 1, onClick = { index++ }) { Text("Older") }
+            }
             if (current != null && current.time > saved.time) {
                 val candidates = reviewCandidates(saved, current)
                 Text("New or unmarked folders to review: " + candidates.joinToString().ifEmpty { "None" })
@@ -58,21 +117,30 @@ internal fun CheckpointPanel(current: Snapshot?) {
             } else Text("Run a newer complete scan for comparison.")
         }
     }
-    if (current != null && !failed && (saved == null || current.time > saved.time)) {
+    if (note.isNotEmpty()) Text(note)
+    if (current != null && !failed && (all.isEmpty() || current.time > all.first().time)) {
         OutlinedButton(enabled = !busy, onClick = {
             busy = true
+            note = ""
             scope.launch { refresh { History.save(file, current) } }
         }) { Text("Mark this scan as stable") }
+    }
+    if (saved != null && !failed) {
+        TextButton(enabled = !busy, onClick = { exporter.launch("victorroot-checkpoint.txt") }) { Text("Export this checkpoint") }
+    }
+    if (!failed) {
+        TextButton(enabled = !busy, onClick = { importer.launch(arrayOf("text/plain")) }) { Text("Import a checkpoint file") }
     }
     if (saved != null || failed) {
         TextButton(enabled = !busy, onClick = { clear = true }) { Text("Clear checkpoints") }
     }
     if (clear) AlertDialog(onDismissRequest = { clear = false },
         title = { Text("Delete all recovery checkpoints?") },
-        text = { Text("Scan history and installed modules will stay unchanged.") },
+        text = { Text("Scan history, installed modules and exported files will stay unchanged.") },
         confirmButton = { TextButton(onClick = {
             clear = false
             busy = true
+            note = ""
             scope.launch { refresh { History.clear(file) } }
         }) { Text("Delete") } },
         dismissButton = { TextButton(onClick = { clear = false }) { Text("Cancel") } })

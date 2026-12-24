@@ -208,3 +208,16 @@ Device test
 2. Compare with a newer release of the same module. Check the added, removed and changed counts against a desktop unzip and `sha256sum`. Changed scripts should be listed first.
 3. Compare with an older release and confirm the downgrade note. Compare with a different module and confirm files are not compared.
 4. Cancel during a large comparison, rotate the screen and clear the review. Confirm no root prompt appears and the app cache holds no leftover module-review files.
+
+## Checkpoint export and import
+
+Toolbox roadmap item 0.11, without naming. `CheckpointFile.kt` writes one checkpoint as UTF-8 text: a fixed header, the scan time and one sorted `id<TAB>state` line per folder. Decoding accepts only the header, a positive time, at most 32 module IDs in the scan's own character set and the three marker states, with no duplicates, in at most 8 KiB. Export writes through the document picker and reads the file back; any difference is reported as a failed export. Import saves the snapshot through `History.save`, so the five-entry limit and atomic replacement still apply. The panel can now step through all saved checkpoints instead of only the newest.
+
+Not done: names for recovery points and a retention setting. The binary History format would need a version change for names.
+
+Device test
+
+1. Mark a scan stable, export it, and open the file in a text editor. Expect only the time, folder names and states.
+2. Cancel the export picker, then export to a cloud provider. Confirm the read-back message.
+3. Clear app data, reinstall, import the file and compare against a new scan. Confirm no root prompt appears during import or export.
+4. Edit one state in the file and import it. Expect rejection and no new checkpoint.
