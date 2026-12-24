@@ -12,7 +12,9 @@ val managers = listOf(
 )
 
 // Shizuku may run over ADB. Only manager visibility belongs in provider-change checks.
-internal val rootManagerNames = managers.filterNot { it.name == "Shizuku" }.map { it.name }.toSet()
+internal val rootManagerNames = managers.filter { manager ->
+    RootMethod.entries.any { manager.id in providerManagers(it) }
+}.map { it.name }.toSet()
 
 sealed interface Status {
     data class Visible(val version: String?) : Status

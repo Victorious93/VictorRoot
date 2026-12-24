@@ -51,5 +51,5 @@ internal fun inspectConfig(input: InputStream): ConfigResult {
 internal fun providerManagers(method: RootMethod): Set<String> = when (method) {
     RootMethod.MAGISK -> setOf("com.topjohnwu.magisk")
     RootMethod.KERNELSU -> setOf("me.weishu.kernelsu", "com.rifsxd.ksunext", "com.sukisu.nova")
-    RootMethod.APATCH -> setOf("me.bmax.apatch")
+    RootMethod.APATCH -> setOf("me.bmax.apatch", "me.yuki.folk")
 }
