@@ -1,6 +1,8 @@
 package com.victorious.victorroot
 
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -25,6 +27,7 @@ internal fun CatalogPanel() {
     var key by remember { mutableStateOf(prefs.getString("key", "") ?: "") }
     var catalog by remember { mutableStateOf<Catalog?>(null) }
     var artifact by remember { mutableStateOf<ArtifactResult?>(null) }
+    var local by remember { mutableStateOf<ModuleArchive?>(null) }
     var message by remember { mutableStateOf("") }
     var work by remember { mutableStateOf<Job?>(null) }
     val keyPrint = remember(key) {
@@ -53,18 +56,31 @@ internal fun CatalogPanel() {
         }
     }
 
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null || artifact !is ArtifactResult.Reviewed) return@rememberLauncherForActivityResult
+        local = null
+        launchWork {
+            local = withContext(Dispatchers.IO) {
+                try {
+                    (context.contentResolver.openInputStream(uri) ?: throw IOException()).use { inspectArchive(context.cacheDir, it) }
+                } catch (e: IllegalArgumentException) {
+                    throw IllegalArgumentException("Unsupported ZIP, unsafe or duplicate names, or invalid root module.prop.", e)
+                }
+            }
+        }
+    }
     Text("Module catalog", style = MaterialTheme.typography.titleLarge)
     Text("Optional and online. VictorRoot downloads a listing only when you tap, and accepts it only if its signature matches the publisher key you enter, it has not expired and it is not older than one you accepted before. Downloads are checked against the signed SHA-256, reviewed like a local ZIP, then deleted. Nothing is installed.")
-    OutlinedTextField(url, { url = it.take(512).trim(); catalog = null; artifact = null }, singleLine = true,
+    OutlinedTextField(url, { url = it.take(512).trim(); catalog = null; artifact = null; local = null }, singleLine = true,
         label = { Text("Listing address (https)") })
-    OutlinedTextField(key, { key = it.take(200).trim(); catalog = null; artifact = null }, singleLine = true,
+    OutlinedTextField(key, { key = it.take(200).trim(); catalog = null; artifact = null; local = null }, singleLine = true,
         label = { Text("Publisher P-256 public key (base64)") })
     Text(keyPrint?.let { "Key fingerprint · $it\nCompare it with one the publisher gave you another way." }
         ?: if (key.isEmpty()) "No publisher key entered." else "Not a P-256 public key.")
     if (work == null) {
         OutlinedButton(enabled = urlValid && keyPrint != null, onClick = {
             prefs.edit().putString("url", url).putString("key", key).apply()
-            artifact = null
+            artifact = null; local = null
             launchWork {
                 val nowSeconds = System.currentTimeMillis() / 1000
                 val last = prefs.getLong("issued:$keyPrint", -1L).takeIf { it >= 0 }
@@ -96,7 +112,7 @@ internal fun CatalogPanel() {
                         if (open) Text(module.changelog)
                     }
                     if (work == null) TextButton(onClick = {
-                        artifact = null
+                        artifact = null; local = null
                         launchWork {
                             artifact = withContext(Dispatchers.IO) {
                                 val file = File.createTempFile("catalog-", ".zip", context.cacheDir)
@@ -115,7 +131,7 @@ internal fun CatalogPanel() {
                 }
             }
         }
-        TextButton(onClick = { catalog = null; artifact = null }) { Text("Clear listing") }
+        TextButton(onClick = { catalog = null; artifact = null; local = null }) { Text("Clear listing") }
     }
     when (val result = artifact) {
         null -> {}
@@ -130,10 +146,20 @@ internal fun CatalogPanel() {
             Text(info.features.joinToString("\n").ifEmpty { "No recognized feature paths." })
             SelectionContainer { Text("ZIP SHA-256\n${info.sha256}") }
             Text("The downloaded file was deleted after review. Nothing was installed or run.")
+            Text("Compare with the release you have", style = MaterialTheme.typography.titleSmall)
+            val mine = local
+            if (mine == null) {
+                Text("Pick the ZIP of the version you use now to see what this download adds, removes or changes.")
+                if (work == null) OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Compare with a ZIP on this phone") }
+            } else {
+                Text("Your ZIP · ${mine.name} · ${mine.version}")
+                ComparisonResult(old = mine, new = info)
+                TextButton(onClick = { local = null }) { Text("Clear comparison") }
+            }
         }
     }
     TextButton(enabled = work == null, onClick = {
         prefs.edit().clear().apply()
-        url = ""; key = ""; catalog = null; artifact = null; message = "Source and accepted listing dates forgotten."
+        url = ""; key = ""; catalog = null; artifact = null; local = null; message = "Source and accepted listing dates forgotten."
     }) { Text("Forget catalog source") }
 }
