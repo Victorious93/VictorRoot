@@ -13,6 +13,18 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | History | `History.kt`, `HistoryPanel.kt` | Separate, manual health and complete module baselines. Five each in noBackupFilesDir. Serialized IO and atomic replacement. No manager versions, UID results or raw commands stored. |
 | Local review | `Review.kt`, `ReviewPanel.kt` | Fixed suggestions and previewed text sharing. Only scan time and predefined categories cross the boundary. |
 | Client family and local activity | `Diagnostics.kt`, `ActivityPanel.kt`, `ActivityLog.kt` | Explicit version check, optional private event history. No access policy derived from family labels. |
+| Installer | `Installer.kt`, `InstallImage.kt`, `ImageReview.kt`, `ImageBackup.kt` | Root installer screen. Raw boot image inspection (headers v0 to 4), private content-addressed copies, reference and storage checks, verified export and portable backup restore. No patching or flashing in the standard build. |
+| OTA import | `OtaImage.kt`, `FirmwareCheck.kt` | Full payload.bin v2 extraction for one partition with hash checks and size caps. Optional build comparison against OTA metadata. |
+| Kernel checks | `ImageKernel.kt`, `KernelCheck.kt` | Kernel banner and KMI target hints for KernelSU LKM, read-only ELF section checks for a staged module. |
+| Magisk-V preview | `MagiskPreview.kt`, `tools/build-magisk-v.sh`, `.github/workflows/magisk-v.yml` | Opt-in ARM64 build that creates a test image offline from a pinned GPLv3 fork. Output is verified, never flashed. |
+| Providers | `Providers.kt`, `ProviderChecks.kt` | Managers grouped by root method and a bounded configuration file review. |
+| Local approvals | `VictorPolicy.kt`, `VictorControls.kt` | One-time or 15-minute approvals per local diagnostic action, persistent blocks, 60-second prompt expiry. Approvals stay in memory. |
+| App identity | `Identity.kt`, `IdentityPanel.kt` | Package, UID and signer set lookups and saved references that can gate the two diagnostics. |
+| Toolbox | `Toolbox.kt`, `ToolboxPanel.kt` | PATH and command discovery with conflicting targets, unprivileged. |
+| Module ZIP review | `ModuleArchive.kt`, `ArchivePanel.kt`, `WebPreview.kt` | Offline ZIP inspection with name checks, module.prop metadata, per-file hashes and a static WebUI outline (jsoup, no WebView). |
+| Checkpoints and Discover | `Checkpoint.kt` | Stable module checkpoint comparison and an offline list of reference guides. |
+| Modification guide | `ModificationAdvice.kt` | Route guidance by API level. See MODIFICATION-ROADMAP.md. |
+| Extensions | `ExtensionDashboard.kt`, `com/victorious/extensions/*` | VictorExtensions manifest review with dependency and cycle checks, publisher key verification per session. |
 | Module release comparison | `ModuleUpdate.kt`, `ArchivePanel.kt` | Per-file SHA-256 of two reviewed ZIPs (256 MiB inflated cap each), added/removed/changed lists, versionCode direction and new feature labels. In memory only. Tests in `ModuleUpdateTest.kt`. |
 | Module recovery | `ModulePlan.kt`, `ModulePlanPanel.kt` | Single private recovery baseline. The owner can switch one module through their manager or the confirmed marker action in MarkerChange.kt. Explicit readback checks all markers independently of dashboard history. |
 | Diagnostics | `app/src/main/kotlin/Diagnostics.kt` | Unprivileged SELinux status and a separately requested module folder snapshot. No privileged scan on resume. |
@@ -21,8 +33,8 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | Optional access check | `app/src/main/kotlin/RootCheck.kt` | Single fixed UID probe, bounded output, timed wait and process cleanup |
 | UI | `app/src/main/kotlin/MainActivity.kt` | Single Compose screen; rescans on every resume and on "Scan again"; live readings kept in memory unless explicitly saved |
 | Package visibility | `app/src/main/AndroidManifest.xml` | `<queries>` lists only the known manager IDs (no `QUERY_ALL_PACKAGES`) |
-| Tests | `app/src/test/kotlin/InventoryTest.kt` | JUnit 5: hidden packages stay unknown, denials are isolated, manifest queries only known IDs and declares no permissions |
-| CI | `.github/workflows/android.yml` | JDK 17, SDK package `platforms;android-37.0` / build tools 37.0.0, Gradle 9.8.2; runs unit tests and builds the debug APK, uploads it as an artifact |
+| Tests | `app/src/test/kotlin/*Test.kt` | JUnit 5, one test file per area, JVM only. Synthetic images, ZIPs and simulated processes; no device or host `su`. InventoryTest also checks the manifest declares no permissions. |
+| CI | `.github/workflows/android.yml`, `.github/workflows/magisk-v.yml` | JDK 17, SDK package `platforms;android-37.0` / build tools 37.0.0, Gradle 9.8.2; runs unit tests and builds the debug APK. The preview job builds the Magisk-V variant. |
 
 ## Decisions
 
@@ -36,7 +48,21 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 |---|---|---|
 | 2026-12-19 | First build: manager inventory and device panel (Codex branch `codex/victorroot-dashboard`) | Merged in PR #1 |
 | 2026-12-19 | CI workflow and this guide | Merged in PR #1 |
-| 2026-12-19 | Optional root check and simulated process tests | Device validation pending |
+| 2026-12-19 | Optional root check and simulated process tests | Merged in PR #2 (0.2.0). Device validation pending |
+| 2026-12-21 | System health, module scans, local history and diagnostic review | Merged in PR #3 and #4 |
+| 2026-12-21 | 0.3.0 dashboard navigation and boot diagnostics | Merged in PR #5 |
+| 2026-12-21 | Root installer preparation, OTA import, 0.4.0 image export and comparison | Merged in PR #6, #7, #8 |
+| 2026-12-21 | Opt-in ARM64 Magisk-V offline preview | Merged in PR #9 |
+| 2026-12-21 | KernelSU-V module checks, 0.5.0 preflight and test signing, kernel image comparison | Merged in PR #10, #11, #12 |
+| 2026-12-21 | 0.6.0 OTA build match, confirmed module toggle | Merged in PR #13, #14 |
+| 2026-12-22 | 0.7.0 providers, module ZIP review, 0.8.0 approvals and toolbox | Merged in PR #15 to #18 |
+| 2026-12-22 | 0.9.0 superuser dashboard, 0.10.0 extensions and manager identity | Merged in PR #19, #20, #21 |
+| 2026-12-24 | Module checkpoints and Discover, Modification Center plan, extension publisher review | Merged in PR #22, #23, #24 |
+| 2026-12-24 | 0.11.0 diagnostic guard, 0.12.0 per-diagnostic rules | Merged in PR #25, #26 |
+| 2026-12-24 | WebUI static outline, publisher-gated summaries | Merged in PR #27, #28 |
+| 2026-12-24 | Module release comparison | Merged in PR #29 |
+
+Every row above passed CI (unit tests and debug APK). None has been run on a phone yet. The device checklists in this guide are the outstanding verification.
 
 ## Access check behavior
 
