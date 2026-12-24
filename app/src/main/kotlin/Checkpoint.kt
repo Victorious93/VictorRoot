@@ -194,5 +194,7 @@ internal fun DiscoverPanel() {
                 }
             }
         }
+        HorizontalDivider()
+        CatalogPanel()
     }
 }

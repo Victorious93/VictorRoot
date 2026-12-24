@@ -27,6 +27,7 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | Extensions | `ExtensionDashboard.kt`, `com/victorious/extensions/*` | VictorExtensions manifest review with dependency and cycle checks, publisher key verification per session. |
 | Readiness check | `Doctor.kt` | Pure findings from the manager scan, health readings, the installer's private image folder and the checkpoint file. Four levels: attention, blocked, unknown, clear. Tests in `DoctorTest.kt`. |
 | Root evidence | `Evidence.kt` | Separate in-memory observations per kind with source and time. Root check, client check and module scan report through callbacks. Stale when the visible root manager set changes. Tests in `EvidenceTest.kt`. |
+| Module catalog | `Catalog.kt`, `CatalogPanel.kt` | Signed listing fetch, verification and artifact digest checks over HTTPS. Only network code in the app. Tests in `CatalogTest.kt`. |
 | Module release comparison | `ModuleUpdate.kt`, `ArchivePanel.kt` | Per-file SHA-256 of two reviewed ZIPs (256 MiB inflated cap each), added/removed/changed lists, versionCode direction and new feature labels. In memory only. Tests in `ModuleUpdateTest.kt`. |
 | Module recovery | `ModulePlan.kt`, `ModulePlanPanel.kt` | Single private recovery baseline. The owner can switch one module through their manager or the confirmed marker action in MarkerChange.kt. Explicit readback checks all markers independently of dashboard history. |
 | Diagnostics | `app/src/main/kotlin/Diagnostics.kt` | Unprivileged SELinux status and a separately requested module folder snapshot. No privileged scan on resume. |
@@ -41,6 +42,7 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 ## Decisions
 
 - **No permissions, no network, no `su` in v0.1.** The scan only asks PackageManager about a fixed list of IDs. A visible package does not prove root works.
+- **INTERNET for the optional catalog only (2026-12-24).** Added at the owner's request. Used only after a tap in Discover. Cleartext is off, and InventoryTest pins INTERNET as the only permission.
 - **Fixed package list via `<queries>`** instead of `QUERY_ALL_PACKAGES`, so the app needs no broad visibility permission and the test fails if a permission or extra package slips in.
 - **No Gradle wrapper yet.** The README tells builders to use Gradle 9.8.2 directly; CI pins the same version. Adding a wrapper later is fine if a builder wants one.
 
@@ -66,6 +68,7 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | 2026-12-24 | Guide refresh, checkpoint export and import | Merged in PR #30, #31 |
 | 2026-12-24 | Readiness check (Toolbox roadmap 0.9) | Merged in PR #32 |
 | 2026-12-24 | Root evidence panel (Modification roadmap step 2, first part) | Merged in PR #34 |
+| 2026-12-24 | Optional module catalog (Toolbox roadmap 0.13), first INTERNET permission | In PR, waiting on CI |
 
 Every row above passed CI (unit tests and debug APK). None has been run on a phone yet. The device checklists in this guide are the outstanding verification.
 
@@ -276,3 +279,40 @@ Device test
 2. Run Check root access, Check client and version, and Scan modules with root. Each row should show its result and time.
 3. Uninstall or hide the manager app, return and Scan again. The three rows should turn Stale.
 4. Force-stop the app and reopen it. All checked rows should be Unknown again.
+
+## Module catalog
+
+Toolbox roadmap item 0.13. The owner approved adding network access for it on 2026-12-24.
+
+Listing format, `victorroot-catalog` schema 1, UTF-8 strict JSON:
+
+```json
+{"schema":1,"publisher":"Example","issued":1766540000,"expires":1767144800,
+ "modules":[{"id":"demo","name":"Demo","version":"1.2","versionCode":12,
+   "url":"https://example.org/demo.zip","sha256":"<64 lowercase hex>","size":12345,"changelog":"Text"}]}
+```
+
+Rules: exactly these fields; times in Unix seconds; `issued` at most 5 minutes ahead of the phone clock; `expires` in the future and at most 90 days after `issued`; at most 200 modules with unique IDs; HTTPS module URLs without user info; sizes up to 64 MiB; listing up to 1 MiB. The signature at `<listing URL>.sig` is a DER ECDSA P-256 SHA-256 signature over `VictorRootCatalog/v1`, one NUL byte, then the listing bytes. The context string keeps a VictorExtensions signature from being reused here. The newest accepted `issued` is stored per key fingerprint in private preferences to reject rollbacks.
+
+Publishing a listing with OpenSSL:
+
+```sh
+openssl ecparam -name prime256v1 -genkey -noout -out catalog-key.pem
+openssl ec -in catalog-key.pem -pubout -outform DER | base64 -w0   # paste into VictorRoot
+{ printf 'VictorRootCatalog/v1\0'; cat index.json; } > signed-input
+openssl dgst -sha256 -sign catalog-key.pem -out index.json.sig signed-input
+```
+
+Keep the private key off the phone and out of any repository.
+
+Network: `HttpsURLConnection`, no caches, 15-second connect and read timeouts, at most three redirects, each rechecked as HTTPS, and byte limits enforced while streaming. Artifacts go to a temporary cache file, are checked for exact size and SHA-256, reviewed with `inspectArchive` and deleted in `finally`.
+
+Not done: mirrors, update notices for installed modules, MMRL repository import (unsigned) and installation.
+
+Device test
+
+1. Without a key, confirm Download listing stays disabled and no network request happens on opening Discover.
+2. Host a signed listing, enter its address and key, compare the fingerprint, download and check the dates and modules.
+3. Edit one byte of the listing, keep the old signature, and confirm rejection. Then try an expired listing and an older listing after a newer one.
+4. Download and review one module. Change its listed SHA-256 and confirm rejection. Check the app cache holds no `catalog-` files afterwards.
+5. Try an `http://` address and confirm it is refused. Turn on airplane mode and confirm a clear error.
