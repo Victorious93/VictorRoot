@@ -30,3 +30,7 @@ See the [Modification Center roadmap](MODIFICATION-ROADMAP.md) for framework own
 | VictorBots | Display summaries and forward requested actions to DroidCommand-AI. | No separate root executor. |
 
 Reference designs include [MMRL](https://github.com/MMRLApp/MMRL) and [WebUI X configuration](https://mmrl.dev/guide/webuix/config).
+
+## 0.12 WebUI review
+
+The ZIP inspector builds a native text outline from a bounded UTF-8 start page. No browser, scripts, resource requests, form submission, shell bridge or navigation. Test a static page, a script-only page and an oversized page. Interactive rendering remains out of scope for this preview.

@@ -35,13 +35,34 @@ class ModuleArchiveTest {
         assertEquals(0, dir.listFiles()!!.size)
     }
 
-    @Test fun identifiesWebFilesWithoutOpeningThem(@TempDir dir: File) {
+    @Test fun identifiesWebFilesWithEmptyPage(@TempDir dir: File) {
         val data = archive("module.prop" to "id=sample", "webroot/config.mmrl.json" to "invalid",
             "webroot/index.html" to "", "lib/classes.dex" to "", "demo.APK" to "")
         val info = inspectArchive(dir, data.inputStream())
         assertTrue(info.features.containsAll(listOf("WebUI X configuration", "WebUI start page", "DEX code", "Android packages")))
         assertEquals(5, info.paths.size)
         assertEquals(info.paths.sorted(), info.paths)
+    }
+
+    @Test fun showsOnlyStaticLabels(@TempDir dir: File) {
+        val page = """<title>Demo</title><h1>Battery</h1><button>Apply</button>
+            <script>alert("ignored")</script><iframe src="https://example.org"></iframe>
+            <a href="file:///private">Help</a><input value="secret"><p hidden>hidden</p>"""
+        val data = archive("module.prop" to "id=x", "webroot/index.html" to page)
+        val preview = requireNotNull(inspectArchive(dir, data.inputStream()).webPreview)
+        assertEquals("Demo", preview.title)
+        assertEquals(listOf("Heading · Battery", "Button · Apply", "Link · Help"), preview.lines)
+        assertEquals(0, dir.listFiles()!!.size)
+    }
+
+    @Test fun boundsOptionalPageWithoutLosingReview(@TempDir dir: File) {
+        fun review(page: String) = inspectArchive(dir, archive(
+            "module.prop" to "id=x", "webroot/index.html" to page).inputStream())
+        assertEquals("Page unavailable", review("x".repeat(65537)).webPreview?.title)
+        val lines = requireNotNull(review("<p>line</p>".repeat(64)).webPreview).lines
+        assertEquals(33, lines.size)
+        assertEquals("More elements omitted.", lines.last())
+        assertNull(inspectArchive(dir, archive("module.prop" to "id=x").inputStream()).webPreview)
     }
 
     @Test fun rejectsInvalidMetadata(@TempDir dir: File) {

@@ -180,7 +180,7 @@ These two controls do not grant root to other apps, alter your provider policy o
 
 Open **Toolbox** for a read-only inventory of 22 named utilities, including BusyBox and Toybox. Doctor checks the app’s PATH for duplicates, missing folders, command conflicts and unresolved links. Tap a command to see observed locations. Unseen means the app could not find an executable in the checked folders. Root and terminal environments can differ. This scan does not invoke the files, identify their versions or enumerate multicall applets.
 
-Under **System Center → Modules**, inspect a ZIP and choose **Browse ZIP files**. Search for paths such as webroot/, .apk or .dex. WebUI X configuration and web entry points are identified by filename only. No web content is rendered. See the [development plan](docs/TOOLBOX-ROADMAP.md).
+Under **System Center → Modules**, inspect a ZIP and choose **Browse ZIP files**. Search for paths such as webroot/, .apk or .dex. Choose **Preview WebUI** to inspect up to 32 static text elements from webroot/index.html (UTF-8, 64 KiB maximum). Labels may be misleading. Scripts, links and forms remain inactive. WebUI X configuration is identified by filename only. See the [development plan](docs/TOOLBOX-ROADMAP.md).
 
 ## 0.9.0 · Superuser
 
