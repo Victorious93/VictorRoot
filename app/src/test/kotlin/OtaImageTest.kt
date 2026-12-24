@@ -147,6 +147,37 @@ class OtaImageTest {
         assertEquals(12288L, strict(rom(fields)).bytes)
     }
 
+    @Test fun comparisonSeparatesPartitionAndPhoneMatches(@TempDir dir: File) {
+        val selected = OtaImage.extract(dir, payload().inputStream(), "boot")
+        fun compare(input: ByteArray, part: String = "boot") =
+            OtaImage.compare(dir, input.inputStream(), part, selected.digest, phone)
+        val same = compare(rom(fields))
+        assertTrue(same.matches)
+        assertEquals(BuildCheck.MATCH, same.build)
+        val otherBuild = compare(rom(fields.replace("1234", "5678")))
+        assertTrue(otherBuild.matches)
+        assertEquals(BuildCheck.INCREMENTAL, otherBuild.build)
+        val other = compare(payload(part = "init_boot"), "init_boot")
+        assertFalse(other.matches)
+        assertEquals(BuildCheck.UNKNOWN, other.build)
+        assertEquals("init_boot", other.partition)
+        assertEquals(selected, StockStore.recheck(dir, selected.digest))
+        assertEquals(1, dir.listFiles()!!.size)
+    }
+
+    @Test fun comparisonRejectsCorruptionWithoutStaging(@TempDir dir: File) {
+        val selected = OtaImage.extract(dir, payload().inputStream(), "boot")
+        assertThrows(OtaProblem::class.java) {
+            OtaImage.compare(dir, payload(bad = true).inputStream(), "boot", selected.digest, phone)
+        }
+        assertEquals(1, dir.listFiles()!!.size)
+        storedImage(dir, selected.digest).writeBytes(ByteArray(16))
+        assertThrows(IllegalArgumentException::class.java) {
+            OtaImage.compare(dir, payload().inputStream(), "boot", selected.digest, phone)
+        }
+        assertEquals(16L, storedImage(dir, selected.digest).length())
+    }
+
     @Test fun advisoryCheckStillAllowsOfflineInspection(@TempDir dir: File) {
         var status: BuildCheck? = null
         val bytes = rom(fields.replace("1234", "other"))

@@ -144,7 +144,7 @@ From a clean checkout on Linux with Android SDK, JDK 17, Python 3, Rust and Grad
 
 ## 0.5.0 · Check the source image
 
-Enter the SHA-256 for the exact unmodified raw partition if you have an independent reference. A ZIP or payload.bin digest covers different bytes. A missing reference is shown as unchecked. Invalid input or a mismatch disables the Magisk-V preview. The reference stays in memory. Changing methods or the OTA partition clears the previous comparison. The preview checks available private storage before creating its workspace. Its estimate of six image lengths plus 128 MiB cannot guarantee sufficient space for every compressed image or external destination.
+Enter the SHA-256 for the exact unmodified raw partition if you have an independent reference. A ZIP or payload.bin digest covers different bytes. A missing reference is shown as unchecked. Invalid input or a mismatch disables the Magisk-V preview. The reference stays in memory. Changing the OTA partition clears the candidate. Switching methods keeps the candidate for comparison. The preview checks available private storage before creating its workspace. Its estimate of six image lengths plus 128 MiB cannot guarantee sufficient space for every compressed image or external destination.
 
 ## Keep a test signing identity on Ubuntu
 
@@ -183,6 +183,12 @@ After inspecting an image, select **Back up original and checksum**. Save the ZI
 **Check backup against this image** reads the two backup entries without restoring files. It distinguishes an invalid checksum from a valid backup of another image. This checks image contents only. It does not test device recovery or authenticate a ROM.
 
 **Restore private copy from ZIP** reads the two entries, checks the image layout and digest, then stores the verified image inside VictorRoot. Use backups you trust and compare against an independent ROM checksum when available. This cannot recover a phone that fails to boot. Never flash the backup ZIP.
+
+## Compare a saved image with a ROM
+
+Use **Recheck** on a private copy, inspect a raw image or restore a backup. Choose the intended partition under **Full ROM package**, then **Compare with boot from ROM** or **Compare with init_boot from ROM**. Select a trusted full OTA ZIP or payload.bin. VictorRoot rechecks the private image and reconstructs one temporary partition. The comparison leaves the original selected and saves no second image.
+
+Read both results. Identical image bytes can occur in different phone builds. A matching phone build can also accompany a different image. A standalone payload has no phone metadata. The strict import option only affects imports. These checks do not authenticate the ROM.
 
 ## 0.6.0 · Match a full OTA to the running build
 
