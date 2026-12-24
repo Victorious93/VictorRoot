@@ -16,14 +16,24 @@ import java.io.IOException
 
 // Launchers and decisions live outside lazy rows. No keys or grants persist.
 @Composable
-internal fun publisherControls(items: List<Manifest>): @Composable () -> Unit {
+internal fun publisherControls(items: List<Manifest>, summary: (String) -> String): @Composable () -> Unit {
     val resolver = LocalContext.current.contentResolver
     val scope = rememberCoroutineScope()
     var pins by remember(items) { mutableStateOf(emptyMap<String, ByteArray>()) }
     var choosing by remember(items) { mutableStateOf<String?>(null) }
     var candidate by remember(items) { mutableStateOf<ByteArray?>(null) }
     var active by remember(items) { mutableStateOf(false) }
-    var verified by remember(items) { mutableStateOf(false) }
+    var batch by remember(items) { mutableStateOf<VerifiedBatch?>(null) }
+    var shown by remember(items) { mutableStateOf<Pair<String, String>?>(null) }
+    DisposableEffect(batch) {
+        val previous = batch
+        onDispose { previous?.clear() }
+    }
+    fun reset() {
+        batch?.clear()
+        batch = null
+        shown = null
+    }
     var status by remember(items) { mutableStateOf("") }
 
     fun open(uri: Uri) = if (uri.scheme == "content") resolver.openInputStream(uri) ?: throw IOException()
@@ -49,10 +59,10 @@ internal fun publisherControls(items: List<Manifest>): @Composable () -> Unit {
         if (uris.isNotEmpty() && items.isNotEmpty() && pins.size == items.size) {
             val keys = pins
             active = true
-            verified = false
+            reset()
             scope.launch {
                 try {
-                    runInterruptible(Dispatchers.IO) {
+                    batch = runInterruptible(Dispatchers.IO) {
                         require(uris.size == items.size * 2)
                         val sources = uris.map { uri ->
                             require(uri.scheme == "content")
@@ -63,7 +73,6 @@ internal fun publisherControls(items: List<Manifest>): @Composable () -> Unit {
                         }
                         checkPublishers(items, keys, sources)
                     }
-                    verified = true
                     status = ""
                 } catch (e: CancellationException) {
                     throw e
@@ -78,11 +87,36 @@ internal fun publisherControls(items: List<Manifest>): @Composable () -> Unit {
     return {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(when {
-                verified -> "Verified against selected keys"
+                batch != null -> "Verified against selected keys"
                 active -> "Reading files…"
                 else -> "Publisher unverified"
             }, style = MaterialTheme.typography.titleMedium)
-            Text("Trust applies only to this review. No permissions are granted.")
+            Text("Trust applies only to this review. Each tap shows one earlier scan result here. No data is sent to the extension.")
+            batch?.let { checked ->
+                for (entry in checked.entries) {
+                    val manifest = entry.manifest
+                    if (manifest.requests.isEmpty()) continue
+                    Text(manifest.id + " · " + manifest.version)
+                    SelectionContainer { Text("Key SHA-256\n" + entry.publisherSha256) }
+                    for (request in manifest.requests) {
+                        OutlinedButton(onClick = {
+                            if (batch === checked) {
+                                val value = checked.readOnce(entry, request, summary)
+                                if (value == null) {
+                                    reset()
+                                    status = "Access expired. Verify the selection again."
+                                } else shown = (manifest.id + " · " + request) to value
+                            }
+                        }) { Text("Show once · " + request) }
+                    }
+                }
+                shown?.let { result ->
+                    AlertDialog(onDismissRequest = { shown = null },
+                        title = { Text(result.first) },
+                        text = { Text(result.second) },
+                        confirmButton = { TextButton(onClick = { shown = null }) { Text("Close") } })
+                }
+            }
             if (status.isNotEmpty()) Text(status, color = MaterialTheme.colorScheme.error)
             for (pkg in items) {
                 val pin = pins[pkg.id]
@@ -97,7 +131,7 @@ internal fun publisherControls(items: List<Manifest>): @Composable () -> Unit {
                     SelectionContainer { Text(publisherFingerprint(pin)) }
                     TextButton(enabled = !active, onClick = {
                         pins = pins - pkg.id
-                        verified = false
+                        reset()
                         status = "Key removed. Verify the full selection again."
                     }) { Text("Revoke trust for " + pkg.id) }
                 }
@@ -105,7 +139,7 @@ internal fun publisherControls(items: List<Manifest>): @Composable () -> Unit {
             if (items.isNotEmpty() && pins.size == items.size) {
                 Text("Select all reviewed packages again with their matching .sig files, for example health.vext and health.vext.sig.")
                 Button(enabled = !active, onClick = {
-                    verified = false
+                    reset()
                     status = ""
                     signedPicker.launch(arrayOf("*/*"))
                 }) { Text("Verify signed files") }
@@ -127,7 +161,7 @@ internal fun publisherControls(items: List<Manifest>): @Composable () -> Unit {
                             pins = pins + (id to key)
                             candidate = null
                             choosing = null
-                            verified = false
+                            reset()
                         }) { Text("Fingerprint matches") }
                     },
                     dismissButton = { TextButton(onClick = { candidate = null; choosing = null }) { Text("Cancel") } }

@@ -25,9 +25,32 @@ class PublisherReviewTest {
     private val pins = mapOf("demo.sky" to keys.public.encoded)
 
     @Test fun verifiesSelectedPublisher() {
-        val result = checkPublishers(items, pins, sources.reversed()).single()
+        val result = checkPublishers(items, pins, sources.reversed()).entries.single()
         assertEquals(publisherFingerprint(keys.public.encoded), result.publisherSha256)
         assertEquals(items.single(), result.manifest)
+    }
+
+    @Test fun gatesSummaryByVerifiedInstanceAndCurrentKey() {
+        val data = requireNotNull(javaClass.getResourceAsStream("/extensions/health.vext")).use { it.readBytes() }
+        val files = signed(data).map { PackageSource(it.filename.replace("sky.vtheme", "health.vext"), it.open) }
+        val expected = VictorExtensions.review("VictorRoot", files.take(1))
+        val keysById = mutableMapOf("demo.health" to keys.public.encoded)
+        val batch = checkPublishers(expected, keysById, files)
+        val item = batch.entries.single()
+        var calls = 0
+        fun read(other: ReviewItem = item, cap: String = "toolbox.summary") =
+            batch.readOnce(other, cap) { calls++; "visible" }
+        assertNull(read(cap = "modules.summary"))
+        assertNull(read(checkPublishers(expected, keysById, files).entries.single()))
+        assertEquals("visible", read())
+        keysById.clear()
+        assertNull(read())
+        keysById["demo.health"] = keys.public.encoded
+        assertNull(read())
+        val cleared = checkPublishers(expected, keysById, files)
+        cleared.clear()
+        assertNull(cleared.readOnce(cleared.entries.single(), "toolbox.summary") { calls++; "visible" })
+        assertEquals(1, calls)
     }
 
     @Test fun rejectsReplacementEvenWhenValidlySigned() {
