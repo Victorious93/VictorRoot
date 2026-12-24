@@ -58,15 +58,19 @@ internal fun ExtensionDashboard(
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var expanded by remember { mutableStateOf<String?>(null) }
-    fun load(sources: () -> List<PackageSource>) {
+    var builtIns by remember { mutableStateOf<List<Manifest>?>(null) }
+    fun load(demo: Boolean = false, sources: () -> List<PackageSource>) {
         if (busy) return
         busy = true
         message = ""
         expanded = null
+        builtIns = null
         replace(emptyList())
         scope.launch {
             try {
-                replace(runInterruptible(Dispatchers.IO) { reviewExtensions(sources()) })
+                val result = runInterruptible(Dispatchers.IO) { reviewExtensions(sources()) }
+                if (demo) builtIns = result
+                replace(result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalArgumentException) {
@@ -90,7 +94,8 @@ internal fun ExtensionDashboard(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) load { selected(context, uris) }
     }
-    val publisher = publisherControls(packages)
+    val publisher = publisherControls(packages) { summaryText(it, tools, modules) }
+    val demo = builtIns === packages
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 18.dp),
         contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -99,7 +104,7 @@ internal fun ExtensionDashboard(
             Text("Preview only · No access granted")
             Button(enabled = !busy, onClick = { picker.launch(arrayOf("*/*")) }) { Text("Review packages") }
             OutlinedButton(enabled = !busy, onClick = {
-                load { demoFiles.map { name -> PackageSource(name) { context.assets.open("extensions/$name") } } }
+                load(demo = true) { demoFiles.map { name -> PackageSource(name) { context.assets.open("extensions/$name") } } }
             }) { Text("Try the three examples") }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
@@ -112,7 +117,7 @@ internal fun ExtensionDashboard(
         }
         if (packages.isNotEmpty()) item {
             Text("${packages.size} reviewed • Dependency order", style = MaterialTheme.typography.titleMedium)
-            Text("Summaries use earlier scans. No extension code runs. Clear this session or restart to discard the review.")
+            Text(if (demo) "Built-in examples show earlier scans locally." else "Verify signed files above the cards to view individual scan summaries. No extension code runs.")
             TextButton(onClick = { expanded = null; replace(emptyList()) }) { Text("Clear review") }
         }
         if (packages.isNotEmpty()) item { publisher() }
@@ -124,7 +129,7 @@ internal fun ExtensionDashboard(
                     when (val c = pkg.content) {
                         is Content.Card -> {
                             Text(c.title, style = MaterialTheme.typography.titleMedium)
-                            Text(summaryText(c.source, tools, modules))
+                            Text(if (demo) summaryText(c.source, tools, modules) else c.source)
                         }
                         is Content.Theme -> {
                             fun color(hex: String) = Color(android.graphics.Color.parseColor(hex))
@@ -138,7 +143,7 @@ internal fun ExtensionDashboard(
                             Text("Diagnostic preview", style = MaterialTheme.typography.titleMedium)
                             c.steps.forEachIndexed { index, key ->
                                 Text("${index + 1}. $key")
-                                Text(summaryText(key, tools, modules))
+                                if (demo) Text(summaryText(key, tools, modules))
                             }
                         }
                     }

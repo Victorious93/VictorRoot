@@ -22,7 +22,7 @@ internal fun publisherFingerprint(key: ByteArray): String =
 /** Verify exactly the bytes displayed in the current unsigned review, including dependencies. */
 internal fun checkPublishers(
     expected: List<Manifest>, pins: Map<String, ByteArray>, files: List<PackageSource>
-): List<ReviewItem> {
+): VerifiedBatch {
     require(expected.isNotEmpty() && files.size == expected.size * 2)
     val indexed = files.associateBy { it.filename }
     require(indexed.size == files.size)
@@ -35,5 +35,18 @@ internal fun checkPublishers(
     val session = PublisherSession(host) { name, id -> if (name == host) pins[id] else null }
     val reviewed = session.review(inputs)
     require(reviewed.map { it.manifest } == expected) { "Selection changed" }
-    return reviewed
+    return VerifiedBatch(session, reviewed)
+}
+
+internal class VerifiedBatch(
+    private val session: PublisherSession,
+    val entries: List<ReviewItem>
+) {
+    fun clear() = session.clear()
+
+    fun readOnce(item: ReviewItem, capability: String, read: (String) -> String): String? {
+        if (!session.approveOnce(item, capability)) return null
+        if (!session.consume(item, capability)) return null
+        return read(capability)
+    }
 }

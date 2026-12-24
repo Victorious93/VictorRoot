@@ -200,7 +200,7 @@ These checks never grant privileges or establish the identity of an incoming cal
 
 Scroll the top tabs to **Extensions**. Try the built-in examples or select .vext, .vtheme and .vflow documents together with all exact dependencies. VictorRoot checks schema, host, declared capabilities, dependency order and original file digests. Each selection replaces the previous review. If any file fails, no partial list appears.
 
-Open Toolbox and return to see its summary. The module count comes only from an earlier complete System Center scan in this session. Clearing that list removes the count. No extension receives data, executes steps, installs a theme or triggers root. Verify SHA-256 against a trusted source separately. Reviews stay in memory across tab changes and are discarded on activity recreation.
+Built-in examples can show earlier scans locally while their screen stays open. For imported packages, verify the entire signed selection first. Choose **Show once** under the verified ID, version and key fingerprint for one requested summary. Close the dialog to discard the snapshot. Revoke any key to invalidate the full batch. Returning after leaving the screen requires verification again. The module count comes only from an earlier complete System Center scan in this session. Clearing that list removes the count. No extension receives data, executes steps, installs a theme or triggers root. Verify SHA-256 against a trusted source separately. Reviews stay in memory across tab changes and are discarded on activity recreation.
 
 ## Optional publisher check
 
