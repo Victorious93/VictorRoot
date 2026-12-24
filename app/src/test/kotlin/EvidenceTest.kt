@@ -40,6 +40,28 @@ class EvidenceTest {
         assertEquals(EvidenceState.OBSERVED, rows(log, null).getValue(EvidenceKind.PRIVILEGE).state)
     }
 
+    @Test fun updateWithSameVersionStaysStaleUntilFreshObservation() {
+        fun managerScan(time: Long) = managers.associateWith {
+            if (it.name == "FolkPatch") Status.Visible("1", time) else Status.Unseen
+        }
+        val original = managerScan(1)
+        val log = observe(emptyMap(), EvidenceKind.MODULES, "3 folders", 1L, original)
+        val changed = invalidateChangedManagers(log, managerScan(2))
+        assertEquals(EvidenceState.STALE, rows(changed, original).getValue(EvidenceKind.MODULES).state)
+        val fresh = observe(changed, EvidenceKind.MODULES, "4 folders", 3L, original)
+        assertEquals(EvidenceState.OBSERVED, rows(fresh, original).getValue(EvidenceKind.MODULES).state)
+    }
+
+    @Test fun changedVersionAndBlockedLookupsInvalidateEarlierResults() {
+        val initial = scan("Magisk")
+        val log = observe(emptyMap(), EvidenceKind.CLIENT, "client", 1L, initial)
+        for (status in listOf(Status.Visible("2"), Status.Restricted)) {
+            val changed = initial.mapValues { (app, old) -> if (app.name == "Magisk") status else old }
+            assertEquals(EvidenceState.STALE, rows(log, changed).getValue(EvidenceKind.CLIENT).state)
+        }
+        assertEquals(EvidenceState.OBSERVED, rows(log, initial).getValue(EvidenceKind.CLIENT).state)
+    }
+
     @Test fun rejectsKindsWithoutAnObservation() {
         assertThrows(IllegalArgumentException::class.java) { observe(emptyMap(), EvidenceKind.ZYGISK, "x", 1L, null) }
         assertThrows(IllegalArgumentException::class.java) { observe(emptyMap(), EvidenceKind.MANAGER, "x", 1L, null) }
