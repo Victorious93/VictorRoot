@@ -8,6 +8,8 @@ The initial test target is the original OnePlus Nord 5G (avicii, AC2001 or AC200
 
 Choose Magisk, KernelSU or APatch to inspect a raw image. The app checks Android boot headers v0–4 and minimum payload sizes, then rereads its local copy for a SHA-256 comparison. A matching checksum only verifies the copy. Device hints never establish compatibility. The standard build contains no patch engine. Neither build can unlock a bootloader, flash partitions or manage other apps’ root grants.
 
+Choose **Compare all three methods** after inspecting an image. The cards show payload availability and the limits of this build. Use **Compare a patched image** to see how the same pair differs for each method. Switching methods retains the pair. The observed changes cannot identify the patcher.
+
 ## How to read a scan
 
 - **Visible** means Android returned package metadata for a known app ID. The version comes from that package. This does not verify its signature, running service or privileges.
@@ -177,6 +179,8 @@ Inspect a module to compare the three build targets. A release difference betwee
 ### Portable image backups
 
 After inspecting an image, select **Back up original and checksum**. Save the ZIP off the phone. VictorRoot reads the complete export back and compares its SHA-256 with what it wrote. The ZIP contains SHA256SUMS and original.img. After extracting both files on Ubuntu, run `sha256sum -c SHA256SUMS` in that directory.
+
+**Check backup against this image** reads the two backup entries without restoring files. It distinguishes an invalid checksum from a valid backup of another image. This checks image contents only. It does not test device recovery or authenticate a ROM.
 
 **Restore private copy from ZIP** reads the two entries, checks the image layout and digest, then stores the verified image inside VictorRoot. Use backups you trust and compare against an independent ROM checksum when available. This cannot recover a phone that fails to boot. Never flash the backup ZIP.
 

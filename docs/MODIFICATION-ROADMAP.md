@@ -26,3 +26,7 @@ VictorRoot owns the user workflow. Vector-V and LSPatch-V remain independent GPL
 ## Release evidence
 
 Use the original Nord 5G (avicii) with exact Project Infinity X build recorded for rooted tests. Use an unrooted Moto G Play for rootless tests after confirming its API and ABI. Record OS build, provider, framework commit, module, expected result, observed result and recovery result per run. No device combination is verified by this plan.
+
+## Root and recovery checks
+
+Compare one original and one candidate across all three routes. Confirm a ramdisk change is ambiguous and a kernel-only image lacks both ramdisk targets. Check a matching backup, a different valid backup and a corrupt backup without restoring files. Physical recovery testing and provider-specific grant verification remain pending.
