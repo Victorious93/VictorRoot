@@ -40,6 +40,12 @@ Open System Center → Modules → Inspect module ZIP. This works without root. 
 
 An existing complete module scan allows an exact ID comparison. A matching ID can also be used by an unrelated publisher. Review does not initiate a root scan, execute scripts, install files or send the ZIP anywhere.
 
+## Compare two module releases
+
+After reviewing a ZIP, tap **Compare with another ZIP** and pick a second release of the same module, such as an update. VictorRoot hashes every file in both archives on the phone (up to 256 MiB of uncompressed content each) and lists added, removed and changed files. Scripts, native code, DEX and APK files, SELinux rules, system properties and module.prop that were added or changed are listed first. It also compares the numeric `versionCode` and flags a downgrade, and names newly recognized features such as boot scripts or Zygisk files.
+
+A ZIP whose file contents disagree with its own size or CRC listing is rejected as unreadable. A different module ID stops the comparison. A file list cannot show what changed code does or whether an update is safe. Nothing is installed, extracted to storage or run, and neither ZIP leaves the phone.
+
 ## Inspect module folders
 
 **Scan modules with root** makes a separate, optional superuser request. Choose a one-time grant where supported. The fixed scan checks UID 0, reads up to 32 non-hidden directory entries under `/data/adb/modules` and checks for `disable` and `remove` files. It skips symbolic links and does not run module scripts. The list cannot confirm which manager provided access or which modules loaded. A failed scan leaves access unverified.

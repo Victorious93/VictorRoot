@@ -3,12 +3,17 @@ package com.victorious.victorroot
 import java.io.*
 import java.security.MessageDigest
 import java.util.zip.CRC32
+import java.util.zip.ZipException
 import java.util.zip.ZipFile
 
 internal data class ModuleArchive(
     val id: String, val name: String, val version: String, val author: String,
     val entries: Int, val features: List<String>, val sha256: String, val paths: List<String>,
-    val webPreview: WebPreview? = null
+    val webPreview: WebPreview? = null,
+    val versionCode: Long? = null,
+    // Non-directory entry name to SHA-256 of its inflated bytes. Only meaningful when filesComplete.
+    val files: Map<String, String> = emptyMap(),
+    val filesComplete: Boolean = false
 ) {
     fun comparison(scan: Snapshot?): String = when {
         scan == null -> "No complete module scan available."
@@ -37,8 +42,44 @@ private fun checkReading() {
     if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
 }
 
+private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
+
+// Total inflated bytes hashed per archive. Past this, file comparison is reported as unavailable.
+internal const val CONTENT_LIMIT = 256L * 1024 * 1024
+
+// Hash every file entry so two releases can be compared by content. A size or CRC that
+// disagrees with the ZIP directory means a damaged or inconsistent archive.
+private fun digestEntries(zip: ZipFile, limit: Long): Pair<Map<String, String>, Boolean> {
+    val result = HashMap<String, String>()
+    val buf = ByteArray(32768)
+    var total = 0L
+    for (entry in zip.entries()) {
+        checkReading()
+        if (entry.isDirectory) continue
+        if (entry.size < 0 || entry.size > limit - total) return result to false
+        val digest = MessageDigest.getInstance("SHA-256")
+        val crc = CRC32()
+        var read = 0L
+        zip.getInputStream(entry).use { input ->
+            while (true) {
+                checkReading()
+                val count = input.read(buf)
+                if (count < 0) break
+                read += count
+                if (read > entry.size) throw ZipException("Entry longer than listed")
+                digest.update(buf, 0, count)
+                crc.update(buf, 0, count)
+            }
+        }
+        if (read != entry.size || crc.value != entry.crc) throw ZipException("Entry content mismatch")
+        total += read
+        result[entry.name] = digest.digest().hex()
+    }
+    return result to true
+}
+
 // Read metadata and a bounded static WebUI outline. No entry name is used as a filesystem path.
-internal fun inspectArchive(dir: File, input: InputStream): ModuleArchive {
+internal fun inspectArchive(dir: File, input: InputStream, contentLimit: Long = CONTENT_LIMIT): ModuleArchive {
     val temp = File.createTempFile("module-review-", ".zip", dir)
     try {
         val digest = MessageDigest.getInstance("SHA-256")
@@ -110,8 +151,11 @@ internal fun inspectArchive(dir: File, input: InputStream): ModuleArchive {
             }
             val id = requireNotNull(fields["id"])
             require(id.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")))
+            val versionCode = fields["versionCode"]?.takeIf { it.matches(Regex("[0-9]{1,18}")) }?.toLong()
+            val (files, complete) = digestEntries(zip, contentLimit)
             ModuleArchive(id, field("name"), field("version"), field("author"),
-                names.size, features.sorted(), digest.digest().joinToString("") { "%02x".format(it) }, names.sorted(), readWebPreview(zip))
+                names.size, features.sorted(), digest.digest().hex(), names.sorted(), readWebPreview(zip),
+                versionCode, files, complete)
         }
     } finally {
         temp.delete()
