@@ -34,6 +34,10 @@ A successful result requires exit code zero and only UID 0 in the trimmed output
 
 **Check client and version** explicitly runs `su -v` with a five-second wait. A manager may prompt. VictorRoot recognizes version suffixes from [Magisk](https://github.com/topjohnwu/Magisk/blob/master/native/src/core/su/su.cpp), [KernelSU](https://github.com/tiann/KernelSU/blob/main/userspace/ksud/src/su.rs), [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next/blob/dev/userspace/ksud/src/su.rs) and [APatch](https://github.com/bmax121/APatch/blob/main/apd/src/apd.rs). The panel also shows a numeric client version when recognized. Both KernelSU variants can report the same family. An unavailable or unfamiliar response stays unverified. This does not authenticate the executable, establish root access or authorize module changes.
 
+## Root evidence
+
+**Root evidence**, below the superuser client panel, keeps six kinds of evidence apart: manager apps, actual privilege, the superuser client's self-report, module folders, Zygisk activity and framework activation. Each row shows its source, the result and the time, or **Unknown** when nothing has been checked. A result turns **Stale** when the set of visible root manager apps changes, because it may describe a different provider. VictorRoot has no Zygisk or framework check yet, so those rows always say Unknown. Results stay in memory only and clear when the app closes or the phone restarts. The panel starts no checks of its own.
+
 ## Local activity
 
 Enable logging on the dashboard to keep the latest 40 events in private app preferences. Only timestamps and predefined event codes are stored. These cover completed dashboard scans, check requests and outcomes, report previews, clipboard copies and sharing attempts. A request may have no outcome if interrupted. A launch cannot establish delivery or model execution. The log does not track external manager prompts, contain report content or appear in shared reports. Clear it while keeping logging enabled, or disable logging to erase it. Saved snapshots are independent.

@@ -26,6 +26,7 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | Modification guide | `ModificationAdvice.kt` | Route guidance by API level. See MODIFICATION-ROADMAP.md. |
 | Extensions | `ExtensionDashboard.kt`, `com/victorious/extensions/*` | VictorExtensions manifest review with dependency and cycle checks, publisher key verification per session. |
 | Readiness check | `Doctor.kt` | Pure findings from the manager scan, health readings, the installer's private image folder and the checkpoint file. Four levels: attention, blocked, unknown, clear. Tests in `DoctorTest.kt`. |
+| Root evidence | `Evidence.kt` | Separate in-memory observations per kind with source and time. Root check, client check and module scan report through callbacks. Stale when the visible root manager set changes. Tests in `EvidenceTest.kt`. |
 | Module release comparison | `ModuleUpdate.kt`, `ArchivePanel.kt` | Per-file SHA-256 of two reviewed ZIPs (256 MiB inflated cap each), added/removed/changed lists, versionCode direction and new feature labels. In memory only. Tests in `ModuleUpdateTest.kt`. |
 | Module recovery | `ModulePlan.kt`, `ModulePlanPanel.kt` | Single private recovery baseline. The owner can switch one module through their manager or the confirmed marker action in MarkerChange.kt. Explicit readback checks all markers independently of dashboard history. |
 | Diagnostics | `app/src/main/kotlin/Diagnostics.kt` | Unprivileged SELinux status and a separately requested module folder snapshot. No privileged scan on resume. |
@@ -64,6 +65,7 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | 2026-12-24 | Module release comparison | Merged in PR #29 |
 | 2026-12-24 | Guide refresh, checkpoint export and import | Merged in PR #30, #31 |
 | 2026-12-24 | Readiness check (Toolbox roadmap 0.9) | Merged in PR #32 |
+| 2026-12-24 | Root evidence panel (Modification roadmap step 2, first part) | Merged in PR #34 |
 
 Every row above passed CI (unit tests and debug APK). None has been run on a phone yet. The device checklists in this guide are the outstanding verification.
 
@@ -261,3 +263,16 @@ Device test
 2. Save an original image in Root installer, mark a module scan stable, return and tap Scan again. Both should turn to No issue seen.
 3. Install two manager apps and confirm the attention finding names both.
 4. Check storage below 1 GiB and battery at 20% or less unplugged against the findings.
+
+## Root evidence
+
+Modification roadmap step 2, first part. `RootPanel`, `ClientPanel` and `ModulePanel` report their results to the dashboard through callbacks, and `observe` stores each with its time and the visible root manager set at that moment. `evidenceRows` shows Observed, Stale (the visible root manager set has changed since) or Unknown. Shizuku is not counted as a root provider. Nothing is written to storage, which keeps the earlier rule that the client version check is never persisted, and process death on reboot clears it.
+
+Not done: Zygisk, framework activation and module scope have no checks, so their rows are permanently Unknown. Provider version comes only from the client's self-report.
+
+Device test
+
+1. Open the app on a rooted phone. Expect manager apps Observed and all other rows Unknown, with no root prompt.
+2. Run Check root access, Check client and version, and Scan modules with root. Each row should show its result and time.
+3. Uninstall or hide the manager app, return and Scan again. The three rows should turn Stale.
+4. Force-stop the app and reopen it. All checked rows should be Unknown again.

@@ -72,6 +72,10 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
     var reviews by remember { mutableStateOf(emptyList<com.victorious.extensions.Manifest>()) }
     var tools by remember { mutableStateOf<String?>(null) }
     var moduleCount by remember { mutableStateOf<Int?>(null) }
+    var evidence by remember { mutableStateOf(emptyMap<EvidenceKind, Observation>()) }
+    fun record(kind: EvidenceKind, value: String) {
+        evidence = observe(evidence, kind, value, System.currentTimeMillis(), results?.managers)
+    }
     var tab by rememberSaveable { mutableStateOf("System Center") }
     var method by rememberSaveable { mutableStateOf(RootMethod.MAGISK) }
     var fromProviders by rememberSaveable { mutableStateOf(false) }
@@ -141,7 +145,7 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
             Spacer(Modifier.height(2.dp))
             Column(anchor("Access").fillMaxWidth().background(Color(0xFF14332F), MaterialTheme.shapes.large)
                 .padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                RootPanel(log, consent)
+                RootPanel(log, consent) { record(EvidenceKind.PRIVILEGE, it.title) }
             }
             Column(anchor("VictorSU"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 consent.Controls()
@@ -178,9 +182,13 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
                 }
                 HorizontalDivider(color = Color(0xFF273542))
             }
-            ClientPanel(log)
+            ClientPanel(log) { record(EvidenceKind.CLIENT, it.family.label + (it.version?.let { v -> " · version $v" } ?: "")) }
+            EvidencePanel(evidence, results?.managers, results?.time)
             Column(anchor("Modules"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                ModulePanel(log, results?.managers, consent) { moduleCount = it }
+                ModulePanel(log, results?.managers, consent) {
+                    moduleCount = it
+                    if (it != null) record(EvidenceKind.MODULES, "$it folders in a complete scan")
+                }
             }
             Column(anchor("Activity"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ActivityPanel(log)
@@ -194,7 +202,7 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
 }
 
 @Composable
-private fun RootPanel(log: ActivityLog, consent: LocalConsent) {
+private fun RootPanel(log: ActivityLog, consent: LocalConsent, onResult: (CheckResult) -> Unit = {}) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<CheckResult?>(null) }
@@ -212,6 +220,7 @@ private fun RootPanel(log: ActivityLog, consent: LocalConsent) {
                     try {
                         val outcome = runInterruptible(Dispatchers.IO) { checkRoot() }
                         result = outcome
+                        onResult(outcome)
                         log.record(outcome.event())
                     } finally {
                         busy = false

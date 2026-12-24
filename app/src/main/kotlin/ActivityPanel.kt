@@ -10,7 +10,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-internal fun ClientPanel(log: ActivityLog) {
+internal fun ClientPanel(log: ActivityLog, onReport: (ClientReport) -> Unit = {}) {
     var report by remember { mutableStateOf<ClientReport?>(null) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -25,6 +25,7 @@ internal fun ClientPanel(log: ActivityLog) {
                 try {
                     val observed = runInterruptible(Dispatchers.IO) { inspectClient() }
                     report = observed
+                    onReport(observed)
                     log.record(when (observed.family) {
                         ClientFamily.UNAVAILABLE, ClientFamily.UNKNOWN -> Event.VERSION_UNKNOWN
                         else -> Event.VERSION_MATCH
