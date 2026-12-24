@@ -6,6 +6,7 @@
         <package android:name="me.weishu.kernelsu"/>
         <package android:name="com.rifsxd.ksunext"/>
         <package android:name="me.bmax.apatch"/>
+        <package android:name="me.yuki.folk"/>
         <package android:name="com.sukisu.nova"/>
         <package android:name="moe.shizuku.privileged.api"/>
     </queries>

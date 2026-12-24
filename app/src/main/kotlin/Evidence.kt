@@ -24,8 +24,6 @@ internal enum class EvidenceState(val label: String) { OBSERVED("Observed"), STA
 
 internal data class EvidenceRow(val kind: EvidenceKind, val state: EvidenceState, val detail: String)
 
-private val rootManagerNames = setOf("Magisk", "KernelSU", "KernelSU Next", "APatch", "SukiSU Nova")
-
 internal fun visibleRootManagers(managers: Map<Manager, Status>?): Set<String>? =
     managers?.filter { (manager, status) -> manager.name in rootManagerNames && status is Status.Visible }
         ?.keys?.map { it.name }?.toSet()
