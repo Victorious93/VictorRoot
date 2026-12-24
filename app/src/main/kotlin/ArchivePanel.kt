@@ -111,8 +111,17 @@ private fun UpdateComparison(old: ModuleArchive, new: ModuleArchive?, busy: Bool
         if (!busy) OutlinedButton(onClick = onPick) { Text("Compare with another ZIP") }
         return
     }
-    val diff = remember(old, new) { compareModules(old, new) }
     Text("${new.name} · ${new.version}\nID · ${new.id}")
+    ComparisonResult(old, new)
+    SelectionContainer { Text("Second ZIP SHA-256\n${new.sha256}") }
+    Text("Both files were read on this phone. A file list cannot show what changed code does or whether an update is safe. Nothing was installed or run.")
+    TextButton(onClick = onClear) { Text("Clear comparison") }
+}
+
+// Shared by the ZIP review and the catalog. old is the earlier release, new the candidate.
+@Composable
+internal fun ComparisonResult(old: ModuleArchive, new: ModuleArchive) {
+    val diff = remember(old, new) { compareModules(old, new) }
     when {
         !diff.sameId -> Text("Different module ID. This ZIP is not a release of the reviewed module, so files were not compared.")
         diff.identical -> Text("Both ZIP files have the same SHA-256. Their contents are identical.")
@@ -143,7 +152,4 @@ private fun UpdateComparison(old: ModuleArchive, new: ModuleArchive?, busy: Bool
     }
     if (diff.sameId && diff.newFeatures.isNotEmpty()) Text("New recognized features · " + diff.newFeatures.joinToString(", "))
     if (diff.sameId && diff.droppedFeatures.isNotEmpty()) Text("No longer present · " + diff.droppedFeatures.joinToString(", "))
-    SelectionContainer { Text("Second ZIP SHA-256\n${new.sha256}") }
-    Text("Both files were read on this phone. A file list cannot show what changed code does or whether an update is safe. Nothing was installed or run.")
-    TextButton(onClick = onClear) { Text("Clear comparison") }
 }

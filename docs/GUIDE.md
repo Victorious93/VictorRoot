@@ -69,6 +69,7 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | 2026-12-24 | Readiness check (Toolbox roadmap 0.9) | Merged in PR #32 |
 | 2026-12-24 | Root evidence panel (Modification roadmap step 2, first part) | Merged in PR #34 |
 | 2026-12-24 | Optional module catalog (Toolbox roadmap 0.13), first INTERNET permission | Merged in PR #35 |
+| 2026-12-24 | Catalog download compared with a local ZIP | Merged in PR #36 |
 
 Every row above passed CI (unit tests and debug APK). None has been run on a phone yet. The device checklists in this guide are the outstanding verification.
 
@@ -306,6 +307,8 @@ openssl dgst -sha256 -sign catalog-key.pem -out index.json.sig signed-input
 Keep the private key off the phone and out of any repository.
 
 Network: `HttpsURLConnection`, no caches, 15-second connect and read timeouts, at most three redirects, each rechecked as HTTPS, and byte limits enforced while streaming. Artifacts go to a temporary cache file, are checked for exact size and SHA-256, reviewed with `inspectArchive` and deleted in `finally`.
+
+After a reviewed download, the panel can compare it with a ZIP picked on the phone through `ComparisonResult`, which `ArchivePanel` now shares.
 
 Not done: mirrors, update notices for installed modules, MMRL repository import (unsigned) and installation.
 

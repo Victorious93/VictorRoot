@@ -58,7 +58,7 @@ A ZIP whose file contents disagree with its own size or CRC listing is rejected 
 
 Open **Discover** → **Module catalog**. Enter a listing address and the publisher's P-256 public key, compare the shown key fingerprint with one the publisher gave you another way, then tap **Download listing**. VictorRoot fetches `<address>` and `<address>.sig` over HTTPS only. It accepts the listing only if the signature matches the key, it has not expired, it covers at most 90 days and it is not older than a listing already accepted for that key. It then shows the publisher, origin, dates, modules and changelogs.
 
-**Download and review** fetches one module ZIP, checks its size and SHA-256 against the signed listing, runs the same offline ZIP review as a local file, compares the module.prop ID with the listing and deletes the file. Nothing is installed or run. A valid signature only shows the listing came from whoever holds that key.
+**Download and review** fetches one module ZIP, checks its size and SHA-256 against the signed listing, runs the same offline ZIP review as a local file, compares the module.prop ID with the listing and deletes the file. Nothing is installed or run. After a download, **Compare with a ZIP on this phone** lists what the new release adds, removes or changes against the version you have, using the same release comparison as the ZIP review. A valid signature only shows the listing came from whoever holds that key.
 
 This is the only feature that uses the network, and only after a tap. Cleartext HTTP is refused. **Forget catalog source** erases the saved address, key and accepted dates.
 
