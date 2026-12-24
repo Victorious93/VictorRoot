@@ -207,3 +207,16 @@ Open Toolbox and return to see its summary. The module count comes only from an 
 After reviewing a VictorExtensions batch, choose a P-256 DER public key for each package ID. Confirm the displayed SHA-256 fingerprint using a trusted independent source. Select every original file together with its detached signature, named by appending .sig to the entire filename. For example, select health.vext and health.vext.sig. Use distinct filenames.
 
 Verification checks all dependencies and compares the signed bytes with the digests in the open preview. Revoke any key to invalidate the batch. Keys are retained only for this review. Leaving the screen, replacing the selection or recreating the activity discards trust. This does not execute packages, verify real-world identities or grant permissions. [Publisher tooling and signature format](https://github.com/Victorious93/victorious-fleet/blob/677f93ff6d8f3fd0f23cb4ba73614c43268ef954/victor-extensions/PUBLISHERS.md).
+
+
+## Recovery checkpoints and Discover
+
+After a stable boot, run a complete scan in System Center → Modules and mark it stable. Rescan after changes. Newly present folders are leads for investigation only. The comparison cannot detect in-place updates, verify the running provider or diagnose a failed boot. Clear checkpoints separately from ordinary scan history, especially when changing ROMs or providers. No automatic intervention runs.
+
+Discover filters eight offline references by name or purpose. Category links open Awesome Android Root on GitHub externally. No download or execution takes place in VictorRoot.
+
+## 0.11.0 · Optional identity check
+
+In System Center → Superuser → App identity, select an app, independently verify its certificates and save its reference. Choose **Require** to check that package before every UID check and module scan, including taps during a timed approval. The default is off. A failed check cancels the request and clears both timed approvals. Forgetting the required reference keeps the checks locked. To return to ordinary prompts, choose **Stop requiring identity**.
+
+This checks a visible Android package at request time. It cannot authenticate the process answering su or control other apps.

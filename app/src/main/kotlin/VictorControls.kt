@@ -11,13 +11,28 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.*
 
-internal class LocalConsent(context: Context, private val log: ActivityLog) {
+internal class LocalConsent(private val context: Context, private val log: ActivityLog) {
     private val prefs = context.getSharedPreferences("local_blocks", Context.MODE_PRIVATE)
     private var blocks by mutableStateOf(LocalAction.entries.filter { prefs.getBoolean(it.name, false) }.toSet())
     private var tick by mutableIntStateOf(0)
     fun blocked(action: LocalAction) = action in blocks
+
+    private val identities = context.getSharedPreferences("identity_references", Context.MODE_PRIVATE)
+    private var required by mutableStateOf(prefs.getString("required_identity", null))
+    private var checking by mutableStateOf(false)
+    private var generation = 0
+
+    private fun changeGuard(pkg: String?) {
+        required = pkg
+        prefs.edit().putString("required_identity", pkg).apply()
+        LocalAction.entries.forEach { policy.revoke(it) }
+        generation++
+        tick++
+        message = ""
+        log.record(Event.LOCAL_GUARD_CHANGED)
+    }
 
     private val policy = VictorPolicy { SystemClock.elapsedRealtime() }
     init {
@@ -25,6 +40,7 @@ internal class LocalConsent(context: Context, private val log: ActivityLog) {
     }
 
     private fun updateBlock(action: LocalAction) {
+        generation++
         val deny = !blocked(action)
         policy.setBlocked(action, deny)
         blocks = if (deny) blocks + action else blocks - action
@@ -38,24 +54,42 @@ internal class LocalConsent(context: Context, private val log: ActivityLog) {
     private var prompt by mutableStateOf<Prompt?>(null)
     private var message by mutableStateOf("")
 
+    private var reuse by mutableStateOf<Pair<LocalAction, () -> Unit>?>(null)
+
+    private suspend fun verified(): Boolean {
+        val pkg = required ?: return true
+        val before = generation
+        checking = true
+        val current = try {
+            withContext(Dispatchers.IO) { lookup(context, pkg) }
+        } finally { checking = false }
+        if (generation == before && matchesReference(pkg, identities.getString(pkg, null), current)) return true
+        LocalAction.entries.forEach { policy.revoke(it) }
+        tick++
+        log.record(Event.LOCAL_GUARD_FAILED)
+        message = "Diagnostic canceled. Review the required app in Superuser · App identity."
+        return false
+    }
+
     fun ask(action: LocalAction, run: () -> Unit) {
-        if (prompt != null) return
+        if (prompt != null || reuse != null || checking) return
         message = ""
         if (policy.isBlocked(action)) {
             log.record(action.event(LocalEvent.BLOCKED))
             return
         }
         if (policy.remaining(action) > 0) {
-            log.record(action.event(LocalEvent.REUSE))
-            run()
+            reuse = action to run
         }
         else prompt = Prompt(policy.request(action), run)
     }
 
-    private fun answer(item: Prompt, choice: Decision, timeout: Boolean = false) {
+    private suspend fun answer(item: Prompt, choice: Decision, timeout: Boolean = false) {
         if (prompt !== item) return
         prompt = null
+        if (choice != Decision.DENY && !verified()) return
         val accepted = policy.decide(item.request, choice)
+        tick++
         val kind = when {
             timeout -> LocalEvent.EXPIRED
             choice == Decision.DENY -> LocalEvent.DENIED
@@ -86,7 +120,7 @@ internal class LocalConsent(context: Context, private val log: ActivityLog) {
                         Text("Blocks survive restarts. Unblocking returns to asking each time. Blocking or revoking cannot stop a command already running.")
                         ApprovalRows(true)
                         HorizontalDivider()
-                        IdentityPanel()
+                        IdentityPanel(required, ::changeGuard)
                         HorizontalDivider()
                         Text("Approval history", style = MaterialTheme.typography.titleLarge)
                         Text("Local decisions only. Provider results appear in Local activity. History shares the 40-event limit.")
@@ -108,7 +142,23 @@ internal class LocalConsent(context: Context, private val log: ActivityLog) {
 
     @Composable
     fun Controls() {
-        LaunchedEffect(prompt) {
+        val scope = rememberCoroutineScope()
+        required?.let { Text("Required identity · $it") }
+        if (checking) Text("Checking app identity…")
+        reuse?.let { pending ->
+            LaunchedEffect(pending) {
+                val (action, run) = pending
+                try {
+                    if (verified()) {
+                        if (policy.remaining(action) > 0 && !blocked(action)) {
+                            log.record(action.event(LocalEvent.REUSE))
+                            run()
+                        } else message = "Approval expired or revoked. Tap again to request access."
+                    }
+                } finally { reuse = null }
+            }
+        }
+        LaunchedEffect(prompt, checking) {
             while (LocalAction.entries.any { policy.remaining(it) > 0 }) {
                 delay(1000)
                 tick++
@@ -123,8 +173,11 @@ internal class LocalConsent(context: Context, private val log: ActivityLog) {
                 delay(60_000)
                 answer(item, Decision.DENY, timeout = true)
             }
+            fun choose(decision: Decision) {
+                scope.launch { answer(item, decision) }
+            }
             AlertDialog(
-                onDismissRequest = { answer(item, Decision.DENY) },
+                onDismissRequest = { choose(Decision.DENY) },
                 title = { Text(item.request.action.label + "?") },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -134,12 +187,12 @@ internal class LocalConsent(context: Context, private val log: ActivityLog) {
                         })
                         Text("A timed approval skips this local prompt for this action only. Every run still needs a tap. No module changes are authorized.")
                         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
-                            answer(item, Decision.FIFTEEN_MINUTES)
+                            choose(Decision.FIFTEEN_MINUTES)
                         }) { Text("Allow for 15 minutes") }
                     }
                 },
-                confirmButton = { Button(onClick = { answer(item, Decision.ONCE) }) { Text("Allow once") } },
-                dismissButton = { TextButton(onClick = { answer(item, Decision.DENY) }) { Text("Deny") } }
+                confirmButton = { Button(onClick = { choose(Decision.ONCE) }) { Text("Allow once") } },
+                dismissButton = { TextButton(onClick = { choose(Decision.DENY) }) { Text("Deny") } }
             )
         }
     }
@@ -153,6 +206,7 @@ internal class LocalConsent(context: Context, private val log: ActivityLog) {
             else {
                 Text("${action.label} · ${seconds / 60}m ${seconds % 60}s remaining")
                 TextButton(onClick = {
+                    generation++
                     policy.revoke(action)
                     log.record(action.event(LocalEvent.REVOKED))
                     message = "Future taps require confirmation. An active command can still finish."
