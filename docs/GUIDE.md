@@ -70,8 +70,9 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | 2026-12-24 | Root evidence panel (Modification roadmap step 2, first part) | Merged in PR #34 |
 | 2026-12-24 | Optional module catalog (Toolbox roadmap 0.13), first INTERNET permission | Merged in PR #35 |
 | 2026-12-24 | Catalog download compared with a local ZIP | Merged in PR #36 |
+| 2026-12-24 | Device test handoff for an agent or person with a phone | docs/DEVICE-TEST-HANDOFF.md, merged in PR #37 |
 
-Every row above passed CI (unit tests and debug APK). None has been run on a phone yet. The device checklists in this guide are the outstanding verification.
+Every row above passed CI (unit tests and debug APK). None has been run on a phone yet. The device checklists in this guide are the outstanding verification. [DEVICE-TEST-HANDOFF.md](DEVICE-TEST-HANDOFF.md) orders them into tiers and says how to record results.
 
 ## Access check behavior
 

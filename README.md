@@ -108,7 +108,7 @@ Android 8.0 or newer is required. On an unrooted device, confirm that the dashbo
 
 Tap **Check root access** separately to test the provider. The app waits up to 20 seconds for the child process. Unknown errors remain unverified.
 
-Architecture, decisions and progress are tracked in [docs/GUIDE.md](docs/GUIDE.md).
+Architecture, decisions and progress are tracked in [docs/GUIDE.md](docs/GUIDE.md). The ordered phone test plan, for whoever can drive a device, is [docs/DEVICE-TEST-HANDOFF.md](docs/DEVICE-TEST-HANDOFF.md).
 
 ## Dashboard shortcuts in 0.3.0
 
