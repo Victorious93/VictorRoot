@@ -186,3 +186,11 @@ Device test on a test profile with no provider grants
 3. Restart, verify the requirement remains and save the identity again. Confirm both buttons still ask. Disable the requirement and ensure a manually blocked button remains blocked.
 
 A complete scan can also be compared to a saved stable checkpoint. Discover lists offline references with optional external links. The modification guide compares routes without changing the device. Extensions can verify publishers with explicitly reviewed session keys. None of those features changes diagnostic consent.
+
+## 0.12.0 · Separate diagnostic rules
+
+Under System Center → Superuser, choose **Limit to one-time approvals** for either action to revoke its timer and disable 15-minute approvals for that action. Enabling the timer option again requires a fresh approval. Blocks remain in force.
+
+In App identity, save an independently verified reference and choose which action requires it. Clear an existing requirement before assigning a different package. Previous shared requirements carry over to both actions when upgrading in place. Changing requirements or failing a check clears both timers. Forgetting a reference leaves linked actions locked. These rules apply only to VictorRoot’s two local diagnostics.
+
+To check persistence, assign different packages, limit one action to single use, restart and check both rows. Forget one reference and verify that only the linked action fails its identity check. Clear that requirement and verify the other remains after restarting.

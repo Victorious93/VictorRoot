@@ -11,6 +11,13 @@ internal enum class Decision { DENY, ONCE, FIFTEEN_MINUTES }
 internal class VictorPolicy(private val clock: () -> Long) {
     class Request internal constructor(val action: LocalAction, internal val created: Long)
     private var pending: Request? = null
+    private val onceOnly = mutableSetOf<LocalAction>()
+
+    @Synchronized fun setOnceOnly(action: LocalAction, enabled: Boolean) {
+        revoke(action)
+        if (enabled) onceOnly.add(action) else onceOnly.remove(action)
+    }
+
     private val blocks = mutableSetOf<LocalAction>()
 
     @Synchronized fun isBlocked(action: LocalAction) = action in blocks
@@ -38,7 +45,10 @@ internal class VictorPolicy(private val clock: () -> Long) {
         pending = null
         val now = clock()
         if (isBlocked(request.action) || decision == Decision.DENY || now - request.created !in 0L until 60_000L) return false
-        if (decision == Decision.FIFTEEN_MINUTES) starts[request.action] = now
+        if (decision == Decision.FIFTEEN_MINUTES) {
+            if (request.action in onceOnly) return false
+            starts[request.action] = now
+        }
         return true
     }
 
@@ -46,4 +56,15 @@ internal class VictorPolicy(private val clock: () -> Long) {
         starts.remove(action)
         if (pending?.action == action) pending = null
     }
+}
+
+internal fun LocalAction.identityKey() = "required_identity_$name"
+
+// Before 0.12 the same package covered both actions. Persist both choices together
+// on first edit so clearing one cannot silently clear or restore the other.
+internal fun readRequirements(read: (String) -> String?): Map<LocalAction, String> {
+    val legacy = read("required_identity")
+    return LocalAction.entries.mapNotNull { action ->
+        (read(action.identityKey()) ?: legacy)?.let { action to it }
+    }.toMap()
 }

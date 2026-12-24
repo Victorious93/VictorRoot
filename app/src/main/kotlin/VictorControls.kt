@@ -20,13 +20,18 @@ internal class LocalConsent(private val context: Context, private val log: Activ
     fun blocked(action: LocalAction) = action in blocks
 
     private val identities = context.getSharedPreferences("identity_references", Context.MODE_PRIVATE)
-    private var required by mutableStateOf(prefs.getString("required_identity", null))
+    private var required by mutableStateOf(readRequirements { prefs.getString(it, null) })
+    private var onceOnly by mutableStateOf(LocalAction.entries.filter {
+        prefs.getBoolean("once_$it", false)
+    }.toSet())
     private var checking by mutableStateOf(false)
     private var generation = 0
 
-    private fun changeGuard(pkg: String?) {
-        required = pkg
-        prefs.edit().putString("required_identity", pkg).apply()
+    private fun changeGuard(next: Map<LocalAction, String>) {
+        required = next
+        val edit = prefs.edit().remove("required_identity")
+        LocalAction.entries.forEach { edit.putString(it.identityKey(), next[it]) }
+        edit.apply()
         LocalAction.entries.forEach { policy.revoke(it) }
         generation++
         tick++
@@ -36,6 +41,7 @@ internal class LocalConsent(private val context: Context, private val log: Activ
 
     private val policy = VictorPolicy { SystemClock.elapsedRealtime() }
     init {
+        onceOnly.forEach { policy.setOnceOnly(it, true) }
         blocks.forEach { policy.setBlocked(it, true) }
     }
 
@@ -56,8 +62,8 @@ internal class LocalConsent(private val context: Context, private val log: Activ
 
     private var reuse by mutableStateOf<Pair<LocalAction, () -> Unit>?>(null)
 
-    private suspend fun verified(): Boolean {
-        val pkg = required ?: return true
+    private suspend fun verified(action: LocalAction): Boolean {
+        val pkg = required[action] ?: return true
         val before = generation
         checking = true
         val current = try {
@@ -87,7 +93,7 @@ internal class LocalConsent(private val context: Context, private val log: Activ
     private suspend fun answer(item: Prompt, choice: Decision, timeout: Boolean = false) {
         if (prompt !== item) return
         prompt = null
-        if (choice != Decision.DENY && !verified()) return
+        if (choice != Decision.DENY && !verified(item.request.action)) return
         val accepted = policy.decide(item.request, choice)
         tick++
         val kind = when {
@@ -143,13 +149,12 @@ internal class LocalConsent(private val context: Context, private val log: Activ
     @Composable
     fun Controls() {
         val scope = rememberCoroutineScope()
-        required?.let { Text("Required identity · $it") }
         if (checking) Text("Checking app identity…")
         reuse?.let { pending ->
             LaunchedEffect(pending) {
                 val (action, run) = pending
                 try {
-                    if (verified()) {
+                    if (verified(action)) {
                         if (policy.remaining(action) > 0 && !blocked(action)) {
                             log.record(action.event(LocalEvent.REUSE))
                             run()
@@ -185,10 +190,15 @@ internal class LocalConsent(private val context: Context, private val log: Activ
                             LocalAction.UID -> "VictorRoot will request the numeric user ID through su."
                             LocalAction.MODULES -> "VictorRoot will request module folder names and marker states through su."
                         })
+                        required[item.request.action]?.let { Text("Required app · $it") }
+                        if (item.request.action in onceOnly) {
+                            Text("Only one-time approval is enabled for this action.")
+                        } else {
                         Text("A timed approval skips this local prompt for this action only. Every run still needs a tap. No module changes are authorized.")
                         OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
                             choose(Decision.FIFTEEN_MINUTES)
                         }) { Text("Allow for 15 minutes") }
+                        }
                     }
                 },
                 confirmButton = { Button(onClick = { choose(Decision.ONCE) }) { Text("Allow once") } },
@@ -212,6 +222,19 @@ internal class LocalConsent(private val context: Context, private val log: Activ
                     message = "Future taps require confirmation. An active command can still finish."
                     tick++
                 }) { Text("Revoke · ${action.label}") }
+            }
+            required[action]?.let { Text("Required app · $it") }
+            if (action in onceOnly) Text("One-time approvals only")
+            if (detailed) TextButton(onClick = {
+                val enable = action !in onceOnly
+                generation++
+                policy.setOnceOnly(action, enable)
+                onceOnly = if (enable) onceOnly + action else onceOnly - action
+                prefs.edit().putBoolean("once_$action", enable).apply()
+                log.record(action.event(LocalEvent.REVOKED))
+                tick++
+            }) {
+                Text(if (action in onceOnly) "Offer 15-minute approvals" else "Limit to one-time approvals")
             }
             if (detailed) OutlinedButton(onClick = { updateBlock(action) }) {
                 Text((if (blocked(action)) "Unblock · " else "Block · ") + action.label)

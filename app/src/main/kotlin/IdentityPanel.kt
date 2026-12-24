@@ -43,7 +43,7 @@ internal fun lookup(context: Context, pkg: String): InstalledIdentity? = try {
 }
 
 @Composable
-internal fun IdentityPanel(required: String?, change: (String?) -> Unit) {
+internal fun IdentityPanel(required: Map<LocalAction, String>, change: (Map<LocalAction, String>) -> Unit) {
     val context = LocalContext.current.applicationContext
     val prefs = remember { context.getSharedPreferences("identity_references", Context.MODE_PRIVATE) }
     val apps = remember { listOf(Manager("VictorRoot", context.packageName)) + managers }
@@ -69,10 +69,12 @@ internal fun IdentityPanel(required: String?, change: (String?) -> Unit) {
     }
     Text("App identity", style = MaterialTheme.typography.titleLarge)
     Text("Compare package names, UIDs and current signing certificates. A saved reference records what you saw. It never grants access.")
-    Text("When required, both diagnostics recheck this app before each run. Missing or changed identities stop the request. The check cannot identify the actual su provider.")
-    if (required != null) {
-        Text("Required for diagnostics · $required")
-        OutlinedButton(enabled = !busy, onClick = { change(null) }) { Text("Stop requiring identity") }
+    Text("Each action can require a different app. A missing or changed identity stops that action. Editing a requirement clears both timed approvals. This cannot identify the actual su provider.")
+    for ((action, pkg) in required) {
+        Text("${action.label} · $pkg")
+        OutlinedButton(enabled = !busy, onClick = { change(required - action) }) {
+            Text("Clear requirement · ${action.label}")
+        }
     }
     Box {
         OutlinedButton(enabled = !busy, onClick = { expanded = true }) { Text("Select app · ${selected.name}") }
@@ -98,9 +100,13 @@ internal fun IdentityPanel(required: String?, change: (String?) -> Unit) {
             }
         }
     }
-    if (required == null && matchesReference(selected.id, saved, current)) {
-        OutlinedButton(enabled = !busy, onClick = { change(selected.id) }) {
-            Text("Require ${selected.name} for diagnostics")
+    if (matchesReference(selected.id, saved, current)) {
+        for (action in LocalAction.entries) {
+            if (action !in required) {
+                OutlinedButton(enabled = !busy, onClick = { change(required + (action to selected.id)) }) {
+                    Text("Require ${selected.name} · ${action.label}")
+                }
+            }
         }
     }
     if (saved != null) {
@@ -110,10 +116,10 @@ internal fun IdentityPanel(required: String?, change: (String?) -> Unit) {
                 if (fields.size == 4) fields[1] + "\n" + fields[3].replace(",", "\n") else "Unreadable"
             }) }
         }
-        if (required == selected.id) Text("Forgetting this reference keeps both diagnostics locked until you save a reference or stop requiring it.")
+        if (selected.id in required.values) Text("Forgetting this reference keeps linked diagnostics locked until you save a reference or stop requiring it.")
         TextButton(enabled = !busy, onClick = {
             prefs.edit().remove(selected.id).apply()
-            if (required == selected.id) change(required)
+            if (selected.id in required.values) change(required)
             saved = null
             message = ""
         }) { Text("Forget reference") }
@@ -134,7 +140,7 @@ internal fun IdentityPanel(required: String?, change: (String?) -> Unit) {
                     if (observed != null && !observed.shared && latest == observed) {
                         saved = observed.record()
                         prefs.edit().putString(pkg, saved).apply()
-                        if (required == pkg) change(required)
+                        if (pkg in required.values) change(required)
                         message = "Reference saved."
                     } else {
                         current = latest
