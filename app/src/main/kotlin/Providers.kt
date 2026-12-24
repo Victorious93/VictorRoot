@@ -25,7 +25,7 @@ internal fun Providers(inventory: Map<Manager, Status>?, log: ActivityLog, selec
                         RootMethod.MAGISK -> if (preview) "ARM64 test image creation available. No flashing."
                             else "Inspect and compare images. Test image creation requires the ARM64 preview."
                         RootMethod.KERNELSU -> "Compare the running kernel, imported kernel and optional module. No module loading."
-                        RootMethod.APATCH -> "Check a kernel configuration and inspect boot images. No patch engine."
+                        RootMethod.APATCH -> "Check a kernel configuration and inspect boot images. No patch engine. FolkPatch is a separate KernelPatch-based manager. Its listing here does not establish APatch compatibility."
                     })
                     val entries = inventory?.filterKeys { it.id in providerManagers(method) }
                     if (entries == null) Text("Scanning…")

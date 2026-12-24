@@ -16,7 +16,7 @@ Choose **Compare all three methods** after inspecting an image. The cards show p
 - **Not visible** covers missing, hidden, renamed and otherwise unavailable packages.
 - **Check blocked** means Android denied the query.
 
-VictorRoot checks common IDs for Magisk, KernelSU, KernelSU Next, APatch, SukiSU Nova and Shizuku. Shizuku can run through ADB. Multiple matches are shown independently. The scan runs on resume or when you tap Scan again. Results stay in memory.
+VictorRoot checks common IDs for Magisk, KernelSU, KernelSU Next, APatch, [FolkPatch](https://github.com/Victorious93/FolkPatch/blob/0f3f42ba02d6441dbbeb247f34c0f5eabc14e393/app/build.gradle.kts), SukiSU Nova and Shizuku. Shizuku can run through ADB. Multiple matches are shown independently. FolkPatch uses the installed ID `me.yuki.folk` even though its source namespace is `me.bmax.apatch`. Visibility does not select an installer route. The scan runs on resume or when you tap Scan again. Results stay in memory.
 
 ## System health
 

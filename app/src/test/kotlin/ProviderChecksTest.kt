@@ -28,6 +28,10 @@ class ProviderChecksTest {
         assertThrows(java.io.IOException::class.java) { inspectConfig(byteArrayOf(0xff.toByte()).inputStream()) }
     }
 
+    @Test fun listsKernelPatchManagersSeparately() {
+        assertTrue(providerManagers(RootMethod.APATCH).containsAll(setOf("me.bmax.apatch", "me.yuki.folk")))
+    }
+
     @Test fun eachManagerHasExactlyOneProviderExceptShizuku() {
         for (manager in managers) {
             val expected = if (manager.name == "Shizuku") 0 else 1

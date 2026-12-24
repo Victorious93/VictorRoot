@@ -26,11 +26,10 @@ internal data class Finding(val area: String, val level: Level, val observation:
 // Null means the file could not be read. Otherwise the newest saved time, or null inside for none.
 internal data class RecoveryFiles(val originals: Int?, val checkpoints: Int?, val newestCheckpoint: Long?)
 
-private val rootManagers = setOf("Magisk", "KernelSU", "KernelSU Next", "APatch", "SukiSU Nova")
 
 internal fun providerFinding(managers: Map<Manager, Status>?): Finding {
     if (managers == null) return Finding("Root provider", Level.UNKNOWN, "The manager scan has not finished.")
-    val root = managers.filterKeys { it.name in rootManagers }
+    val root = managers.filterKeys { it.name in rootManagerNames }
     val blocked = root.filterValues { it == Status.Restricted }.keys.map { it.name }
     val visible = root.filterValues { it is Status.Visible }.keys.map { it.name }
     return when {

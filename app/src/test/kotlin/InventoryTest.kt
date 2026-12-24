@@ -22,6 +22,18 @@ class InventoryTest {
         assertEquals(1, result.values.count { it == Status.Restricted })
     }
 
+    @Test fun distinguishesFolkPatchApplicationIdFromAPatchNamespace() {
+        val folk = inventory { if (it == "me.yuki.folk") Status.Visible("1") else Status.Unseen }
+        assertEquals(setOf("FolkPatch"), visibleRootManagers(folk))
+        assertTrue(providerFinding(folk).observation.contains("FolkPatch"))
+        val both = inventory {
+            if (it in setOf("me.bmax.apatch", "me.yuki.folk", "moe.shizuku.privileged.api"))
+                Status.Visible(null) else Status.Unseen
+        }
+        assertEquals(setOf("APatch", "FolkPatch"), visibleRootManagers(both))
+        assertEquals(Level.ATTENTION, providerFinding(both).level)
+    }
+
     @Test fun manifestQueriesOnlyKnownPackages() {
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
             .parse(File("src/main/AndroidManifest.xml"))
