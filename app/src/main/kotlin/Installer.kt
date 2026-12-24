@@ -32,6 +32,8 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
     var requireBuild by rememberSaveable { mutableStateOf(false) }
     var buildResult by remember { mutableStateOf<Pair<String, BuildCheck>?>(null) }
     var reference by remember { mutableStateOf("") }
+    var romComparison by remember { mutableStateOf<RomComparison?>(null) }
+    var requestedPartition by remember { mutableStateOf<String?>(null) }
     var backupResult by remember { mutableStateOf<String?>(null) }
     var candidate by remember { mutableStateOf<StockImage?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
@@ -48,6 +50,7 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
         busy = true
         candidate = null
         backupResult = null
+        romComparison = null
         val currentDigest = current?.digest
         current = null
         status = ""
@@ -280,6 +283,44 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
             dismissButton = { TextButton(onClick = { confirmPatch = null }) { Text("Cancel") } }
         )
     }
+    val compareRom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val target = requestedPartition
+        requestedPartition = null
+        val selected = current
+        if (uri != null && selected != null && target != null && !busy) {
+            busy = true
+            status = "Comparing the selected image with $target…"
+            romComparison = null
+            work = scope.launch {
+                try {
+                    val phone = PhoneBuild(Build.DEVICE, Build.FINGERPRINT, Build.VERSION.INCREMENTAL)
+                    romComparison = runInterruptible(Dispatchers.IO) {
+                        require(uri.scheme == "content")
+                        context.contentResolver.openInputStream(uri)?.use {
+                            OtaImage.compare(dir, it, target, selected.digest, phone)
+                        } ?: throw IOException()
+                    }
+                    status = ""
+                } catch (e: CancellationException) {
+                    status = "ROM comparison canceled."
+                    throw e
+                } catch (e: OtaProblem) {
+                    status = e.message ?: "Cannot compare this ROM."
+                } catch (_: IOException) {
+                    status = "Cannot read the private image or ROM. Check storage and file access."
+                } catch (_: SecurityException) {
+                    status = "ROM access denied."
+                } catch (_: IllegalArgumentException) {
+                    status = "Image or ROM validation failed. Recheck your private copy."
+                } catch (_: UnsupportedOperationException) {
+                    status = "This provider cannot read the file."
+                } finally {
+                    busy = false
+                }
+            }
+        }
+    }
+
     val rom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val target = if (route == RootMethod.APATCH) "boot" else partition
@@ -372,10 +413,28 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
         if (status.isNotBlank()) Text(status)
         current?.let { image ->
             buildResult?.takeIf { it.first == image.digest }?.let {
-                Text("Last OTA comparison · " + it.second.summary, style = MaterialTheme.typography.titleMedium)
+                Text("Original OTA import · " + it.second.summary, style = MaterialTheme.typography.titleMedium)
             }
             Text("Header v${image.version} · ${image.bytes} bytes\nKernel · ${image.kernel} bytes\nRamdisk · ${image.ramdisk} bytes")
             Text(image.assessment(route))
+            OutlinedButton(enabled = !busy, onClick = {
+                requestedPartition = partition
+                compareRom.launch(arrayOf("*/*"))
+            }) { Text("Compare with $partition from ROM") }
+            Text("Select a full OTA ZIP or payload.bin. Uses temporary space for one partition. Your private copy stays unchanged.")
+            romComparison?.takeIf { it.selectedDigest == image.digest && it.partition == partition }?.let { result ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("ROM comparison · " + result.partition, style = MaterialTheme.typography.titleMedium)
+                        Text(if (result.matches) "Image SHA-256 matches the ROM partition."
+                             else "Different image. The selected file differs from this ROM partition.")
+                        Text("Phone build · " + result.build.summary)
+                        Text("ROM partition SHA-256\n" + result.romDigest)
+                        Text("This comparison cannot authenticate the ROM or establish bootability.")
+                        TextButton(onClick = { romComparison = null }) { Text("Clear ROM comparison") }
+                    }
+                }
+            }
             var comparing by remember(image.digest) { mutableStateOf(false) }
             TextButton(onClick = { comparing = !comparing }) {
                 Text(if (comparing) "Hide method comparison" else "Compare all three methods")

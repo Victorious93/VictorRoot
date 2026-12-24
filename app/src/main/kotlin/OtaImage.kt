@@ -88,10 +88,29 @@ private fun discard(input: InputStream, bytes: Long, buffer: ByteArray) {
     }
 }
 
+internal data class RomComparison(
+    val partition: String, val selectedDigest: String, val romDigest: String, val build: BuildCheck
+) {
+    val matches: Boolean get() = selectedDigest == romDigest
+}
+
 internal object OtaImage {
+    // The caller chooses the ROM partition explicitly. Never replace the selected private copy.
+    fun compare(dir: File, source: InputStream, partition: String, digest: String, phone: PhoneBuild): RomComparison {
+        val selected = StockStore.recheck(dir, digest)
+        var build = BuildCheck.UNKNOWN
+        val rom = readPartition(dir, source, partition, false) { build = compareBuild(phone, it) }
+        return RomComparison(partition, selected.digest, rom.digest, build)
+    }
+
     fun extract(
         dir: File, source: InputStream, partition: String,
         beforePayload: (ByteArray?) -> Unit = {}
+    ): StockImage = readPartition(dir, source, partition, true, beforePayload)
+
+    private fun readPartition(
+        dir: File, source: InputStream, partition: String, keep: Boolean,
+        beforePayload: (ByteArray?) -> Unit
     ): StockImage {
         ensure(partition == "boot" || partition == "init_boot")
         val input = BufferedInputStream(source, 65536)
@@ -100,7 +119,7 @@ internal object OtaImage {
         input.reset()
         if (!zip) {
             beforePayload(null)
-            return payload(dir, input, partition)
+            return payload(dir, input, partition, keep)
         }
         ZipInputStream(input).use { archive ->
             val buffer = ByteArray(65536)
@@ -110,7 +129,7 @@ internal object OtaImage {
                 val entry = archive.nextEntry ?: throw OtaProblem("No payload.bin in this ZIP.")
                 if (entry.name == "payload.bin") {
                     beforePayload(metadata)
-                    return payload(dir, archive, partition)
+                    return payload(dir, archive, partition, keep)
                 }
                 val capture = if (entry.name == "META-INF/com/android/metadata") {
                     ensure(metadata == null, "Duplicate OTA metadata.")
@@ -133,7 +152,7 @@ internal object OtaImage {
         throw OtaProblem("Too many ZIP entries.")
     }
 
-    private fun payload(dir: File, source: InputStream, partition: String): StockImage {
+    private fun payload(dir: File, source: InputStream, partition: String, keep: Boolean): StockImage {
         val input = DataInputStream(source)
         ensure(input.readInt() == 0x43724155 && input.readLong() == 2L, "Select a full Android OTA ZIP or v2 payload.bin.")
         val length = input.readLong()
@@ -213,6 +232,7 @@ internal object OtaImage {
             val result = tmp.inputStream().use { StockStore.inspect(it) }
             ensure(result.digest == expected.joinToString("") { "%02x".format(it) }, "Partition checksum mismatch. Nothing saved.")
             ensure(if (partition == "boot") result.kernel > 0 else result.kernel == 0L, "Image layout disagrees with the partition.")
+            if (!keep) return result
             return tmp.inputStream().use { StockStore.stage(dir, it) }
         } finally {
             tmp.delete()
