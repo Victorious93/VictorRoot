@@ -75,3 +75,7 @@ internal fun <T> withTemporaryApk(dir: File, input: InputStream, inspect: (File)
         java.nio.file.Files.deleteIfExists(temp.toPath())
     }
 }
+
+internal fun matchesReference(pkg: String, saved: String?, current: InstalledIdentity?): Boolean =
+    current != null && !current.shared && current.apk.pkg == pkg &&
+        compareIdentity(current, saved) == IdentityState.SAME

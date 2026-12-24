@@ -174,3 +174,15 @@ The archive picker copies one document into private cache with a 128 MiB limit. 
 ## Extensions dashboard
 
 SDK source and examples are pinned to [victorious-fleet 200929f](https://github.com/Victorious93/victorious-fleet/tree/200929f1ce9b6a08691ab892005e4f73fe5b3115/victor-extensions). Keep the reader synchronized with VictorFiles. Android tests should cover the demo on an unrooted phone, missing and wrong-host dependencies, blocked module diagnostics, switching tabs, picking inaccessible files, and clearing the review. Only schema-validated data is displayed. Native module ZIP handling stays separate.
+
+## 0.11.0 · Diagnostic identity check and review tools
+
+The optional requirement in Superuser stores one package name separately from the reference. Both buttons recheck the package, UID, shared UID status and exact current signer set after approval and on reuse. Version changes alone are allowed. Changing the requirement or its reference clears both timed approvals. An unavailable package, shared UID or missing reference prevents dispatch. This local check does not cover other operations or grant system privileges.
+
+Device test on a test profile with no provider grants
+
+1. Save VictorRoot’s verified reference and require it. Cancel a UID prompt. Confirm no provider prompt appears.
+2. Forget the required reference, reopen System Center and approve each diagnostic once. Expect cancellation before any provider prompt. Check approval history if logging is enabled.
+3. Restart, verify the requirement remains and save the identity again. Confirm both buttons still ask. Disable the requirement and ensure a manually blocked button remains blocked.
+
+A complete scan can also be compared to a saved stable checkpoint. Discover lists offline references with optional external links. The modification guide compares routes without changing the device. Extensions can verify publishers with explicitly reviewed session keys. None of those features changes diagnostic consent.

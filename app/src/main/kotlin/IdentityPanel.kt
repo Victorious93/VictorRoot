@@ -32,7 +32,7 @@ private fun PackageInfo.identity(): SigningIdentity {
     return SigningIdentity(packageName, version, certs.map { fingerprint(it.toByteArray()) }.toSet())
 }
 
-private fun lookup(context: Context, pkg: String): InstalledIdentity? = try {
+internal fun lookup(context: Context, pkg: String): InstalledIdentity? = try {
     val info = context.packageManager.getPackageInfo(pkg, signingFlags)
     require(info.packageName == pkg)
     InstalledIdentity(info.identity(), requireNotNull(info.applicationInfo).uid, info.sharedUserId != null)
@@ -43,7 +43,7 @@ private fun lookup(context: Context, pkg: String): InstalledIdentity? = try {
 }
 
 @Composable
-internal fun IdentityPanel() {
+internal fun IdentityPanel(required: String?, change: (String?) -> Unit) {
     val context = LocalContext.current.applicationContext
     val prefs = remember { context.getSharedPreferences("identity_references", Context.MODE_PRIVATE) }
     val apps = remember { listOf(Manager("VictorRoot", context.packageName)) + managers }
@@ -69,6 +69,11 @@ internal fun IdentityPanel() {
     }
     Text("App identity", style = MaterialTheme.typography.titleLarge)
     Text("Compare package names, UIDs and current signing certificates. A saved reference records what you saw. It never grants access.")
+    Text("When required, both diagnostics recheck this app before each run. Missing or changed identities stop the request. The check cannot identify the actual su provider.")
+    if (required != null) {
+        Text("Required for diagnostics · $required")
+        OutlinedButton(enabled = !busy, onClick = { change(null) }) { Text("Stop requiring identity") }
+    }
     Box {
         OutlinedButton(enabled = !busy, onClick = { expanded = true }) { Text("Select app · ${selected.name}") }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -93,6 +98,11 @@ internal fun IdentityPanel() {
             }
         }
     }
+    if (required == null && matchesReference(selected.id, saved, current)) {
+        OutlinedButton(enabled = !busy, onClick = { change(selected.id) }) {
+            Text("Require ${selected.name} for diagnostics")
+        }
+    }
     if (saved != null) {
         if (saved != current?.record()) {
             Text("Saved UID and signers")
@@ -100,8 +110,10 @@ internal fun IdentityPanel() {
                 if (fields.size == 4) fields[1] + "\n" + fields[3].replace(",", "\n") else "Unreadable"
             }) }
         }
+        if (required == selected.id) Text("Forgetting this reference keeps both diagnostics locked until you save a reference or stop requiring it.")
         TextButton(enabled = !busy, onClick = {
             prefs.edit().remove(selected.id).apply()
+            if (required == selected.id) change(required)
             saved = null
             message = ""
         }) { Text("Forget reference") }
@@ -110,7 +122,7 @@ internal fun IdentityPanel() {
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         title = { Text("Save this identity locally?") },
-        text = { Text("Check ${selected.name} against a trusted source first. This replaces any previous reference.") },
+        text = { Text("Check ${selected.name} against a trusted source first. This replaces any previous reference. If required for diagnostics, the new identity will be used immediately.") },
         confirmButton = { TextButton(onClick = {
             confirm = false
             val observed = current
@@ -122,6 +134,7 @@ internal fun IdentityPanel() {
                     if (observed != null && !observed.shared && latest == observed) {
                         saved = observed.record()
                         prefs.edit().putString(pkg, saved).apply()
+                        if (required == pkg) change(required)
                         message = "Reference saved."
                     } else {
                         current = latest
