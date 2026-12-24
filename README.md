@@ -220,3 +220,11 @@ Discover filters eight offline references by name or purpose. Category links ope
 In System Center → Superuser → App identity, select an app, independently verify its certificates and save its reference. Choose **Require** to check that package before every UID check and module scan, including taps during a timed approval. The default is off. A failed check cancels the request and clears both timed approvals. Forgetting the required reference keeps the checks locked. To return to ordinary prompts, choose **Stop requiring identity**.
 
 This checks a visible Android package at request time. It cannot authenticate the process answering su or control other apps.
+
+## 0.12.0 · Separate diagnostic rules
+
+Under System Center → Superuser, choose **Limit to one-time approvals** for either action to revoke its timer and disable 15-minute approvals for that action. Enabling the timer option again requires a fresh approval. Blocks remain in force.
+
+In App identity, save an independently verified reference and choose which action requires it. Clear an existing requirement before assigning a different package. Previous shared requirements carry over to both actions when upgrading in place. Changing requirements or failing a check clears both timers. Forgetting a reference leaves linked actions locked. These rules apply only to VictorRoot’s two local diagnostics.
+
+To check persistence, assign different packages, limit one action to single use, restart and check both rows. Forget one reference and verify that only the linked action fails its identity check. Clear that requirement and verify the other remains after restarting.
