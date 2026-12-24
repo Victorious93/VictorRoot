@@ -219,6 +219,8 @@ Verification checks all dependencies and compares the signed bytes with the dige
 
 After a stable boot, run a complete scan in System Center → Modules and mark it stable. Rescan after changes. Newly present folders are leads for investigation only. The comparison cannot detect in-place updates, verify the running provider or diagnose a failed boot. Clear checkpoints separately from ordinary scan history, especially when changing ROMs or providers. No automatic intervention runs.
 
+Up to five checkpoints are kept. Use **Newer** and **Older** to pick which one to compare against. **Export this checkpoint** writes a small text file with the scan time, folder names and marker states to a location you choose, then reads it back to confirm the copy. Keep it off the phone. After reinstalling VictorRoot, **Import a checkpoint file** brings it back as the newest checkpoint. Edited or unrecognized files are rejected. The file lists your module folder names, so treat it as private. It is not a backup of module files.
+
 Discover filters eight offline references by name or purpose. Category links open Awesome Android Root on GitHub externally. No download or execution takes place in VictorRoot.
 
 ## 0.11.0 · Optional identity check
