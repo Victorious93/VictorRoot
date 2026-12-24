@@ -20,6 +20,10 @@ VictorRoot checks common IDs for Magisk, KernelSU, KernelSU Next, APatch, SukiSU
 
 Each scan checks SELinux with unprivileged `/system/bin/getenforce` and refreshes battery level and charging state, system RAM, space on the app’s storage volume and Android’s thermal status (Android 10+). These readings stay in memory unless you save them. A blocked or missing reading says nothing about device health. Scanning never requests root.
 
+## Readiness check
+
+Below the health readings, **Readiness check** lists findings for the root provider, the saved original boot image, the module checkpoint, storage, battery, thermal stress and SELinux, most pressing first. Each finding says **Needs attention**, **Check blocked**, **Unknown** or **No issue seen**, with a suggested next step. Blocked and unknown are kept apart from real problems: a hidden manager app or a denied reading is not a failure. The check uses only the current scan and the app's own saved files. It requests no root, changes nothing and fixes nothing automatically.
+
 ## Check root access
 
 Only **Check root access** runs `su -c "/system/bin/id -u"`. A provider may display a prompt or apply a saved policy. Choose a one-time grant when available. VictorRoot closes the child process after the check and stores no grant. The optional activity log can record the outcome. Provider policies may persist separately.

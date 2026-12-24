@@ -25,6 +25,7 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | Checkpoints and Discover | `Checkpoint.kt` | Stable module checkpoint comparison and an offline list of reference guides. |
 | Modification guide | `ModificationAdvice.kt` | Route guidance by API level. See MODIFICATION-ROADMAP.md. |
 | Extensions | `ExtensionDashboard.kt`, `com/victorious/extensions/*` | VictorExtensions manifest review with dependency and cycle checks, publisher key verification per session. |
+| Readiness check | `Doctor.kt` | Pure findings from the manager scan, health readings, the installer's private image folder and the checkpoint file. Four levels: attention, blocked, unknown, clear. Tests in `DoctorTest.kt`. |
 | Module release comparison | `ModuleUpdate.kt`, `ArchivePanel.kt` | Per-file SHA-256 of two reviewed ZIPs (256 MiB inflated cap each), added/removed/changed lists, versionCode direction and new feature labels. In memory only. Tests in `ModuleUpdateTest.kt`. |
 | Module recovery | `ModulePlan.kt`, `ModulePlanPanel.kt` | Single private recovery baseline. The owner can switch one module through their manager or the confirmed marker action in MarkerChange.kt. Explicit readback checks all markers independently of dashboard history. |
 | Diagnostics | `app/src/main/kotlin/Diagnostics.kt` | Unprivileged SELinux status and a separately requested module folder snapshot. No privileged scan on resume. |
@@ -61,6 +62,8 @@ VictorRoot has two goals. Install and manage one supported root provider from a 
 | 2026-12-24 | 0.11.0 diagnostic guard, 0.12.0 per-diagnostic rules | Merged in PR #25, #26 |
 | 2026-12-24 | WebUI static outline, publisher-gated summaries | Merged in PR #27, #28 |
 | 2026-12-24 | Module release comparison | Merged in PR #29 |
+| 2026-12-24 | Guide refresh, checkpoint export and import | Merged in PR #30, #31 |
+| 2026-12-24 | Readiness check (Toolbox roadmap 0.9) | In PR, waiting on CI |
 
 Every row above passed CI (unit tests and debug APK). None has been run on a phone yet. The device checklists in this guide are the outstanding verification.
 
@@ -247,3 +250,14 @@ Device test
 2. Cancel the export picker, then export to a cloud provider. Confirm the read-back message.
 3. Clear app data, reinstall, import the file and compare against a new scan. Confirm no root prompt appears during import or export.
 4. Edit one state in the file and import it. Expect rejection and no new checkpoint.
+
+## Readiness check
+
+Toolbox roadmap item 0.9. `doctorFindings` combines what the dashboard already has: the manager inventory, the health readings, a count of `stock-<sha256>.img` files in the installer's private folder and `History.read` of the checkpoint file. Findings are sorted attention, blocked, unknown, clear. A denied package query or an "Access blocked" reading is **Check blocked**, never a failure. More than one visible root manager app is flagged because leftover apps are common, without claiming a conflict. Shizuku is not counted as a root provider. The panel rereads the two files after each scan. It does not reuse the root check result, which stays in its own panel, so root access is never implied.
+
+Device test
+
+1. On an unrooted phone, expect Root provider Unknown, Original boot image and Module checkpoint Needs attention, and no root prompt.
+2. Save an original image in Root installer, mark a module scan stable, return and tap Scan again. Both should turn to No issue seen.
+3. Install two manager apps and confirm the attention finding names both.
+4. Check storage below 1 GiB and battery at 20% or less unplugged against the findings.

@@ -158,6 +158,7 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
                 Text(if (results == null) "Scanning…" else "Scan again")
             }
             results?.let { ReviewPanel(it.time, it.health, log) }
+            DoctorPanel(results?.managers, results?.health, results?.time)
             HistoryPanel(results?.let { scan ->
                 Snapshot(scan.time, scan.health.associate { it.label to it.value } + mapOf(
                     "Kernel" to (System.getProperty("os.version")?.take(128)?.ifBlank { null } ?: "Unavailable"),
