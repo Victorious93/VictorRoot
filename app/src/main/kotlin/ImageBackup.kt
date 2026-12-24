@@ -42,19 +42,25 @@ internal object ImageBackup {
     }
 
     // Only the two fixed entries are read. Archive paths never become filesystem paths.
+    private fun inspect(input: InputStream, copy: OutputStream?): StockImage =
+        ZipInputStream(BufferedInputStream(input)).use { zip ->
+            require(zip.nextEntry?.name == CHECK)
+            val checksum = ByteArray(record("0".repeat(64)).size)
+            DataInputStream(zip).readFully(checksum)
+            require(zip.read() == -1 && zip.nextEntry?.name == IMAGE)
+            val image = StockStore.inspect(zip, copy)
+            require(checksum.contentEquals(record(image.digest)) && zip.nextEntry == null)
+            image
+        }
+
+    fun matches(input: InputStream, selected: StockImage): Boolean =
+        inspect(input, null) == selected
+
     fun restore(dir: File, input: InputStream): StockImage {
         require(dir.isDirectory || dir.mkdirs())
         val temp = File.createTempFile("recovery-", ".tmp", dir)
         try {
-            val verified = ZipInputStream(BufferedInputStream(input)).use { zip ->
-                require(zip.nextEntry?.name == CHECK)
-                val checksum = ByteArray(record("0".repeat(64)).size)
-                DataInputStream(zip).readFully(checksum)
-                require(zip.read() == -1 && zip.nextEntry?.name == IMAGE)
-                val image = temp.outputStream().use { StockStore.inspect(zip, it) }
-                require(checksum.contentEquals(record(image.digest)) && zip.nextEntry == null)
-                image
-            }
+            val verified = temp.outputStream().use { inspect(input, it) }
             require(temp.inputStream().use { StockStore.inspect(it) } == verified)
             val dest = storedImage(dir, verified.digest)
             if (!dest.exists()) require(temp.renameTo(dest))

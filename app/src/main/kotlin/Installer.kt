@@ -32,6 +32,7 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
     var requireBuild by rememberSaveable { mutableStateOf(false) }
     var buildResult by remember { mutableStateOf<Pair<String, BuildCheck>?>(null) }
     var reference by remember { mutableStateOf("") }
+    var backupResult by remember { mutableStateOf<String?>(null) }
     var candidate by remember { mutableStateOf<StockImage?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -46,6 +47,7 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
         if (busy) return
         busy = true
         candidate = null
+        backupResult = null
         val currentDigest = current?.digest
         current = null
         status = ""
@@ -79,6 +81,12 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
                 busy = false
             }
         }
+    }
+
+    fun chooseMethod(method: RootMethod) {
+        if (route == method) return
+        route = method
+        if (method == RootMethod.APATCH) partition = "boot"
     }
 
     val phoneRelease = remember { System.getProperty("os.version").orEmpty() }
@@ -150,6 +158,39 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
         if (uri != null) runTask {
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
             context.contentResolver.openInputStream(uri)?.use { StockStore.stage(dir, it) } ?: throw IOException()
+        }
+    }
+
+    val verifyBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val selected = current
+        if (selected != null && uri != null && !busy) {
+            busy = true
+            status = ""
+            work = scope.launch {
+                try {
+                    val same = runInterruptible(Dispatchers.IO) {
+                        require(uri.scheme == "content")
+                        context.contentResolver.openInputStream(uri)?.use {
+                            ImageBackup.matches(it, selected)
+                        } ?: throw IOException()
+                    }
+                    backupResult = if (same) "Backup image and checksum match this selection."
+                        else "Different image. The backup checksum is consistent but the image differs from this selection."
+                } catch (e: CancellationException) {
+                    backupResult = "Backup check canceled."
+                    throw e
+                } catch (_: IllegalArgumentException) {
+                    backupResult = "Invalid backup contents or checksum."
+                } catch (_: IOException) {
+                    backupResult = "Cannot read the backup. Check the ZIP and storage connection."
+                } catch (_: SecurityException) {
+                    backupResult = "Backup access denied."
+                } catch (_: UnsupportedOperationException) {
+                    backupResult = "The file provider cannot read this backup."
+                } finally {
+                    busy = false
+                }
+            }
         }
     }
 
@@ -270,12 +311,7 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
         Text("First target · OnePlus Nord 5G (avicii), Project Infinity X. Use the unmodified image from the exact installed ROM build. Keep a separate off-device recovery copy.")
         Text("Root method", style = MaterialTheme.typography.titleLarge)
         RootMethod.entries.forEach { method ->
-            FilterChip(enabled = !busy, selected = method == route, onClick = { if (route != method) {
-                candidate = null
-                configResult = null
-                route = method
-                if (method == RootMethod.APATCH) partition = "boot"
-            } }, label = { Text(method.label) })
+            FilterChip(enabled = !busy, selected = method == route, onClick = { if (route != method) configResult = null; chooseMethod(method) }, label = { Text(method.label) })
         }
         Text(route.requirement)
         if (route == RootMethod.APATCH) {
@@ -340,6 +376,29 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
             }
             Text("Header v${image.version} · ${image.bytes} bytes\nKernel · ${image.kernel} bytes\nRamdisk · ${image.ramdisk} bytes")
             Text(image.assessment(route))
+            var comparing by remember(image.digest) { mutableStateOf(false) }
+            TextButton(onClick = { comparing = !comparing }) {
+                Text(if (comparing) "Hide method comparison" else "Compare all three methods")
+            }
+            if (comparing) {
+                Text("Payload checks only. A changed ramdisk cannot identify Magisk or KernelSU. No method is confirmed bootable.")
+                compareMethods(image, candidate, engine, arm64).forEach { row ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(row.method.label + " · " + row.target +
+                                if (row.present) " present" else " absent", style = MaterialTheme.typography.titleMedium)
+                            Text(row.limitation)
+                            row.difference?.let { Text("Second image · " + it.message) }
+                            TextButton(enabled = !busy && route != row.method, onClick = {
+                                configResult = null
+                                chooseMethod(row.method)
+                            }) {
+                                Text(if (route == row.method) "Selected" else "Select " + row.method.label)
+                            }
+                        }
+                    }
+                }
+            }
             if (route == RootMethod.KERNELSU && arm64) {
                 if (image.kernel == 0L) {
                     Text("No kernel in this image. Inspect the matching boot.img to compare kernel targets.")
@@ -390,6 +449,12 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
                 pending = image.digest
                 backupPicker.launch("victorroot-${image.digest.take(12)}.zip")
             }) { Text("Back up original and checksum") }
+            OutlinedButton(enabled = !busy, onClick = {
+                backupResult = null
+                verifyBackup.launch(arrayOf("*/*"))
+            }) { Text("Check backup against this image") }
+            backupResult?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+            Text("Reads the original image and checksum without restoring anything. A match cannot confirm the ROM source or prove recovery will work.")
             Text("Choose trusted offline storage. Keep a separate copy off the phone. An interrupted export may be incomplete.")
             OutlinedButton(enabled = !busy, onClick = {
                 pending = image.digest

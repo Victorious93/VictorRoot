@@ -30,6 +30,17 @@ class ImageBackupTest {
         assertEquals(1, fresh.listFiles()!!.size)
     }
 
+    @Test fun comparesWithoutRestoring(@TempDir dir: File) {
+        val selected = StockStore.stage(dir, image().inputStream())
+        val bytes = ByteArrayOutputStream()
+        ImageBackup.export(dir, selected.digest, { bytes }, { bytes.toByteArray().inputStream() })
+        assertTrue(storedImage(dir, selected.digest).delete())
+        val different = StockStore.inspect(image().apply { this[lastIndex] = 1 }.inputStream())
+        assertTrue(ImageBackup.matches(bytes.toByteArray().inputStream(), selected))
+        assertFalse(ImageBackup.matches(bytes.toByteArray().inputStream(), different))
+        assertEquals(0, dir.listFiles()!!.size)
+    }
+
     @Test fun rejectsDamagedExport(@TempDir dir: File) {
         val source = StockStore.stage(dir, image().inputStream())
         assertThrows(IllegalArgumentException::class.java) {
@@ -52,6 +63,9 @@ class ImageBackupTest {
             }
             assertThrows(IllegalArgumentException::class.java) {
                 ImageBackup.restore(dir, out.toByteArray().inputStream())
+            }
+            assertThrows(IllegalArgumentException::class.java) {
+                ImageBackup.matches(out.toByteArray().inputStream(), StockStore.inspect(image().inputStream()))
             }
             assertEquals(0, dir.listFiles()!!.size)
         }
