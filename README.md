@@ -54,6 +54,14 @@ After reviewing a ZIP, tap **Compare with another ZIP** and pick a second releas
 
 A ZIP whose file contents disagree with its own size or CRC listing is rejected as unreadable. A different module ID stops the comparison. A file list cannot show what changed code does or whether an update is safe. Nothing is installed, extracted to storage or run, and neither ZIP leaves the phone.
 
+## Module catalog (optional, online)
+
+Open **Discover** → **Module catalog**. Enter a listing address and the publisher's P-256 public key, compare the shown key fingerprint with one the publisher gave you another way, then tap **Download listing**. VictorRoot fetches `<address>` and `<address>.sig` over HTTPS only. It accepts the listing only if the signature matches the key, it has not expired, it covers at most 90 days and it is not older than a listing already accepted for that key. It then shows the publisher, origin, dates, modules and changelogs.
+
+**Download and review** fetches one module ZIP, checks its size and SHA-256 against the signed listing, runs the same offline ZIP review as a local file, compares the module.prop ID with the listing and deletes the file. Nothing is installed or run. A valid signature only shows the listing came from whoever holds that key.
+
+This is the only feature that uses the network, and only after a tap. Cleartext HTTP is refused. **Forget catalog source** erases the saved address, key and accepted dates.
+
 ## Inspect module folders
 
 **Scan modules with root** makes a separate, optional superuser request. Choose a one-time grant where supported. The fixed scan checks UID 0, reads up to 32 non-hidden directory entries under `/data/adb/modules` and checks for `disable` and `remove` files. It skips symbolic links and does not run module scripts. The list cannot confirm which manager provided access or which modules loaded. A failed scan leaves access unverified.

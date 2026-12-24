@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Used only by the optional module catalog, on an explicit tap. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <queries>
         <package android:name="com.topjohnwu.magisk"/>
         <package android:name="me.weishu.kernelsu"/>
@@ -7,7 +9,7 @@
         <package android:name="com.sukisu.nova"/>
         <package android:name="moe.shizuku.privileged.api"/>
     </queries>
-    <application android:icon="@drawable/victor" android:label="VictorRoot" android:allowBackup="false"
+    <application android:icon="@drawable/victor" android:label="VictorRoot" android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true">
             <intent-filter>
