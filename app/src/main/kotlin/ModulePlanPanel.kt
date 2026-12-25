@@ -56,6 +56,7 @@ internal fun ModulePlanPanel(scan: Snapshot?, managers: Map<Manager, Status>?, l
     }
 
     LaunchedEffect(Unit) { sync() }
+    CheckpointPanel(scan, !busy && !failed && plan == null) { pending = it }
     Text("Module recovery", style = MaterialTheme.typography.titleMedium)
     val active = plan
     when {

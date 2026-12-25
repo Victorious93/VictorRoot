@@ -287,7 +287,6 @@ private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?, conse
         attempted -> Text("Module access unverified. Permission, timeout or an unavailable folder may prevent a scan.")
     }
     val observed = last?.let { moduleSnapshot(scannedAt, it) }
-    CheckpointPanel(observed)
     HistoryPanel(observed, modules = true)
     ModulePlanPanel(observed, managers, log)
     ArchivePanel(observed)
