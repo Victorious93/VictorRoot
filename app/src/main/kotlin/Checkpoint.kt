@@ -18,11 +18,12 @@ import java.util.Date
 
 internal fun reviewCandidates(base: Snapshot, current: Snapshot): List<String> =
     current.values.filter { (id, state) ->
-        state == "Present" && base.values[id] != "Present"
+        state == PRESENT && base.values[id] in listOf(null, DISABLED)
     }.keys.sorted()
 
 @Composable
-internal fun CheckpointPanel(current: Snapshot?) {
+internal fun CheckpointPanel(current: Snapshot?, canPlan: Boolean, review: (ModulePlan) -> Unit) {
+    var incoming by remember { mutableStateOf<Snapshot?>(null) }
     val context = LocalContext.current
     val resolver = context.contentResolver
     val file = File(context.filesDir, "module-checkpoints.bin")
@@ -81,9 +82,10 @@ internal fun CheckpointPanel(current: Snapshot?) {
                 val snapshot = withContext(Dispatchers.IO) {
                     decodeCheckpoint((resolver.openInputStream(uri) ?: throw java.io.IOException()).use { readBounded(it) })
                 }
-                refresh { History.save(file, snapshot) }
-                note = if (failed) "Import failed. Checkpoint storage is unavailable."
-                    else "Imported a checkpoint from ${Date(snapshot.time)}. It came from a file, so check it matches a boot you trust."
+                if (snapshot in all) {
+                    index = all.indexOf(snapshot)
+                    note = "Already saved. Selected matching checkpoint."
+                } else incoming = snapshot
             } catch (e: IllegalArgumentException) {
                 note = "Not a VictorRoot checkpoint file, or it was edited. Nothing was imported."
             } catch (e: java.io.IOException) {
@@ -98,27 +100,57 @@ internal fun CheckpointPanel(current: Snapshot?) {
     LaunchedEffect(Unit) { refresh { History.read(file) } }
     Text("Recovery checkpoint", style = MaterialTheme.typography.titleMedium)
     Text("Save a complete scan after a stable boot. Up to five scans stay on this device separately from history. Export one to keep it after a reinstall. This cannot restore files or rescue a bootloop.")
+    incoming?.let { candidate ->
+        AlertDialog(onDismissRequest = { incoming = null },
+            title = { Text("Save imported checkpoint?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("File dated ${Date(candidate.time)} · ${candidate.values.size} folders. Verify the device, ROM and provider. This file cannot prove a successful boot.")
+                    if (all.size >= 5) Text("Saving removes the entry dated ${Date(all.last().time)}. Cancel to export it first.")
+                    candidate.values.toSortedMap().forEach { (id, state) -> Text("$id · $state") }
+                }
+            },
+            confirmButton = { TextButton(onClick = {
+                incoming = null
+                busy = true
+                scope.launch {
+                    refresh { History.save(file, candidate) }
+                    note = if (failed) "Could not save checkpoint." else "Imported from a file."
+                }
+            }) { Text("Save checkpoint") } },
+            dismissButton = { TextButton(onClick = { incoming = null }) { Text("Cancel") } })
+    }
     val saved = all.getOrNull(index)
     when {
         busy -> Text("Updating checkpoint…")
         failed -> Text("Checkpoint unavailable. Clear checkpoints to start again.")
         saved == null -> Text("No checkpoint saved.")
         else -> {
-            Text("Stable scan · ${Date(saved.time)}" + if (all.size > 1) " · ${index + 1} of ${all.size}, newest first" else "")
+            Text("Checkpoint · ${Date(saved.time)}" + if (all.size > 1) " · ${index + 1} of ${all.size}, last saved first" else "")
             if (all.size > 1) Row {
-                TextButton(enabled = index > 0, onClick = { index-- }) { Text("Newer") }
-                TextButton(enabled = index < all.size - 1, onClick = { index++ }) { Text("Older") }
+                TextButton(enabled = index > 0, onClick = { index-- }) { Text("Previous") }
+                TextButton(enabled = index < all.size - 1, onClick = { index++ }) { Text("Next") }
             }
             if (current != null && current.time > saved.time) {
                 val candidates = reviewCandidates(saved, current)
                 Text("New or unmarked folders to review: " + candidates.joinToString().ifEmpty { "None" })
                 Text("These markers cannot confirm a cause, version change or successful load.")
                 compareScans(saved, current, true).forEach { Text(it) }
+                if (canPlan && candidates.isNotEmpty()) {
+                    Text("Verify the checkpoint source and module identity. Saving a plan does not disable a module.")
+                    candidates.forEach { id ->
+                        TextButton(onClick = {
+                            val draft = checkpointDraft(saved, current, id, System.currentTimeMillis())
+                            if (draft == null) note = "Run a fresh complete scan without pending removals first."
+                            else { note = ""; review(draft) }
+                        }) { Text("Review disable plan · $id") }
+                    }
+                }
             } else Text("Run a newer complete scan for comparison.")
         }
     }
     if (note.isNotEmpty()) Text(note)
-    if (current != null && !failed && (all.isEmpty() || current.time > all.first().time)) {
+    if (current != null && !failed && current !in all) {
         OutlinedButton(enabled = !busy, onClick = {
             busy = true
             note = ""

@@ -90,3 +90,9 @@ internal fun ModulePlan.verify(current: Snapshot?): Verification {
     val expected = before.copy(values = before.values + (id to target))
     return Verification(result, compareScans(expected, current, modules = true))
 }
+
+internal fun checkpointDraft(base: Snapshot, scan: Snapshot?, id: String, now: Long): ModulePlan? {
+    if (scan == null || scan.time <= base.time || !eligibleBaseline(scan, now)) return null
+    if (id !in reviewCandidates(base, scan)) return null
+    return ModulePlan(scan, id)
+}
