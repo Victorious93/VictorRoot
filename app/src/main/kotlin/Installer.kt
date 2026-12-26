@@ -30,7 +30,8 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
     var current by remember { mutableStateOf<StockImage?>(null) }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
     var requireBuild by rememberSaveable { mutableStateOf(false) }
-    var buildResult by remember { mutableStateOf<Pair<String, BuildCheck>?>(null) }
+    var buildResult by remember { mutableStateOf<BuildCheck?>(null) }
+    var configResult by remember { mutableStateOf<String?>(null) }
     var reference by remember { mutableStateOf("") }
     var romComparison by remember { mutableStateOf<RomComparison?>(null) }
     var requestedPartition by remember { mutableStateOf<String?>(null) }
@@ -45,22 +46,27 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
         .sortedByDescending { it.lastModified() }.map { it.name.removePrefix("stock-").removeSuffix(".img") }
     LaunchedEffect(Unit) { stored = withContext(Dispatchers.IO) { refreshList() } }
 
-    fun runTask(ota: (() -> BuildCheck)? = null, restoring: Boolean = false, exporting: Boolean = false, compared: (() -> StockImage?)? = null, task: () -> StockImage?) {
+    fun applyEvidence(item: ImageEvidence) {
+        buildResult = item.importedBuild
+        reference = item.reference
+        romComparison = item.rom
+        backupResult = item.backup
+        configResult = item.externalConfig
+    }
+
+    fun runTask(newSource: Boolean = false, ota: (() -> BuildCheck)? = null, restoring: Boolean = false, exporting: Boolean = false, compared: (() -> StockImage?)? = null, task: () -> StockImage?) {
         if (busy) return
         busy = true
         candidate = null
-        backupResult = null
-        romComparison = null
-        val currentDigest = current?.digest
+        val previous = ImageEvidence(current?.digest, buildResult, reference, romComparison, backupResult, configResult)
+        applyEvidence(ImageEvidence(null))
         current = null
         status = ""
         work = scope.launch {
             try {
                 current = runInterruptible(Dispatchers.IO) { task() }
                 val selected = current
-                if (selected?.digest != currentDigest) reference = ""
-                if (ota != null && selected != null) buildResult = selected.digest to ota()
-                else if (selected?.digest != buildResult?.first) buildResult = null
+                applyEvidence(previous.afterTask(selected?.digest, newSource || restoring, ota?.invoke()))
                 candidate = compared?.invoke()
                 status = if (restoring) "Private copy verified against the included checksum. Confirm the original source separately." else if (exporting) "Export verified by reading back the saved file." else if (current == null) "Private copy deleted." else "Image read and checksum verified."
                 stored = withContext(Dispatchers.IO) { refreshList() }
@@ -128,7 +134,6 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
         }
     }
 
-    var configResult by remember { mutableStateOf<String?>(null) }
     val configPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !busy && route == RootMethod.APATCH) {
             busy = true
@@ -158,7 +163,7 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runTask {
+        if (uri != null) runTask(newSource = true) {
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
             context.contentResolver.openInputStream(uri)?.use { StockStore.stage(dir, it) } ?: throw IOException()
         }
@@ -177,7 +182,7 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
                             ImageBackup.matches(it, selected)
                         } ?: throw IOException()
                     }
-                    backupResult = if (same) "Backup image and checksum match this selection."
+                    backupResult = if (same) "Last backup check · Image and checksum matched this selection."
                         else "Different image. The backup checksum is consistent but the image differs from this selection."
                 } catch (e: CancellationException) {
                     backupResult = "Backup check canceled."
@@ -412,9 +417,15 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
         Text("Reads a raw .img up to 512 MiB. Checks header layout and compares SHA-256 after copying. This cannot prove authenticity, build compatibility or absence of earlier patches.")
         if (status.isNotBlank()) Text(status)
         current?.let { image ->
-            buildResult?.takeIf { it.first == image.digest }?.let {
-                Text("Original OTA import · " + it.second.summary, style = MaterialTheme.typography.titleMedium)
+            buildResult?.let {
+                Text("Original OTA import · " + it.summary, style = MaterialTheme.typography.titleMedium)
             }
+            TextButton(enabled = !busy, onClick = {
+                applyEvidence(ImageEvidence(null))
+                current = null
+                candidate = null
+                status = "Review closed. Private copies are unchanged."
+            }) { Text("Close image review") }
             Text("Header v${image.version} · ${image.bytes} bytes\nKernel · ${image.kernel} bytes\nRamdisk · ${image.ramdisk} bytes")
             Text(image.assessment(route))
             OutlinedButton(enabled = !busy, onClick = {
