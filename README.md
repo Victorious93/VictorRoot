@@ -257,6 +257,10 @@ In System Center → Superuser → App identity, select an app, independently ve
 
 This checks a visible Android package at request time. It cannot authenticate the process answering su or control other apps.
 
+## Manager changes and local approvals
+
+VictorSU checks manager package visibility, version and update time on completed dashboard scans and before reusing or accepting an approval. A change cancels pending local prompts and both diagnostic timers. Blocks, one-time-only rules and saved identity requirements stay in effect. Tap again to start a new request. Shizuku alone does not reset these timers. The scan cannot authenticate the process answering su or stop work already running.
+
 ## 0.12.0 · Separate diagnostic rules
 
 Under System Center → Superuser, choose **Limit to one-time approvals** for either action to revoke its timer and disable 15-minute approvals for that action. Enabling the timer option again requires a fresh approval. Blocks remain in force.
