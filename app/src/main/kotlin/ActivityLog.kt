@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.*
 
 internal enum class Event(val title: String) {
+    LOCAL_MANAGER_RESET("Manager scan changed · Local approvals reset"),
     LOCAL_GUARD_FAILED("Identity check failed · Diagnostic canceled"),
     LOCAL_GUARD_CHANGED("Identity settings changed · Timed approvals cleared"),
     LOCAL_UID_ONCE("UID check · Allowed once"),

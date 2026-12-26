@@ -44,6 +44,18 @@ class KernelCheckTest {
         return b.array()
     }
 
+    @Test fun moduleDigestCoversBytesOutsideTheVersionField() {
+        val original = fixture()
+        val result = inspectModuleFile(original.inputStream())
+        val expected = java.security.MessageDigest.getInstance("SHA-256").digest(original)
+            .joinToString("") { "%02x".format(it) }
+        assertEquals(ReferenceCheck.MATCH, checkReference(expected.uppercase(), result.digest))
+        original[9] = 1
+        val changed = inspectModuleFile(original.inputStream())
+        assertEquals(result.release, changed.release)
+        assertEquals(ReferenceCheck.MISMATCH, checkReference(expected, changed.digest))
+    }
+
     @Test fun metadataComparison() {
         val release = moduleRelease(fixture().inputStream())
         assertEquals("6.1.11-android14-3", release)

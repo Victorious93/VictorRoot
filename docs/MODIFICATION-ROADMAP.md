@@ -30,3 +30,11 @@ Use the original Nord 5G (avicii) with exact Project Infinity X build recorded f
 ## Root and recovery checks
 
 Compare one original and one candidate across all three routes. Confirm a ramdisk change is ambiguous and a kernel-only image lacks both ramdisk targets. Check a matching backup, a different valid backup and a corrupt backup without restoring files. Physical recovery testing and provider-specific grant verification remain pending.
+
+## Image kernel diagnostics
+
+Compare the release banner and embedded configuration on the same SHA-256 checked kernel section. Test raw, gzip, XZ and framed LZ4 images, conflicting markers, missing settings and malformed streams. The external configuration remains separate. For avicii, record the exact Project Infinity X build and compare with an independent kernel configuration before drawing conclusions. No device test has been recorded here.
+
+## Image review lifetime
+
+Compare a ROM and a backup, then export or compare a second image. The last checks should remain visible for the same original. Reimport identical bytes as a raw file or restore from ZIP and verify that previous OTA claims disappear. Switching originals clears the independent configuration and reference. **Close image review** clears the selection without deleting private copies. These results describe past reads only.

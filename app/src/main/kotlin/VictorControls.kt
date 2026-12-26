@@ -13,7 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.*
 
-internal class LocalConsent(private val context: Context, private val log: ActivityLog) {
+internal class LocalConsent(private val context: Context, private val log: ActivityLog, private val refresh: () -> Unit) {
     private val prefs = context.getSharedPreferences("local_blocks", Context.MODE_PRIVATE)
     private var blocks by mutableStateOf(LocalAction.entries.filter { prefs.getBoolean(it.name, false) }.toSet())
     private var tick by mutableIntStateOf(0)
@@ -45,6 +45,21 @@ internal class LocalConsent(private val context: Context, private val log: Activ
         blocks.forEach { policy.setBlocked(it, true) }
     }
 
+    private fun blockAll() {
+        generation++
+        policy.blockAll()
+        prompt = null
+        reuse = null
+        val changed = LocalAction.entries.filterNot { blocked(it) }
+        blocks = LocalAction.entries.toSet()
+        val edit = prefs.edit()
+        blocks.forEach { edit.putBoolean(it.name, true) }
+        edit.apply()
+        changed.forEach { log.record(it.event(LocalEvent.OFF)) }
+        message = "Both diagnostics blocked. Unblock each separately in Superuser."
+        tick++
+    }
+
     private fun updateBlock(action: LocalAction) {
         generation++
         val deny = !blocked(action)
@@ -62,14 +77,44 @@ internal class LocalConsent(private val context: Context, private val log: Activ
 
     private var reuse by mutableStateOf<Pair<LocalAction, () -> Unit>?>(null)
 
+    private var scanned = false
+
+    fun onScan(scan: Map<Manager, Status>): Boolean {
+        scanned = true
+        if (!policy.updateManagers(scan)) return true
+        generation++
+        prompt = null
+        reuse = null
+        tick++
+        message = "Manager details changed. Local approvals cleared. Tap again to request access."
+        log.record(Event.LOCAL_MANAGER_RESET)
+        return false
+    }
+
     private suspend fun verified(action: LocalAction): Boolean {
-        val pkg = required[action] ?: return true
+        val pkg = required[action]
         val before = generation
         checking = true
         val current = try {
+            val fresh = withContext(Dispatchers.IO) { managerInventory(context.packageManager) }
+            if (generation != before) return false
+            if (!onScan(fresh)) {
+                refresh()
+                return false
+            }
+            if (pkg == null) return true
             withContext(Dispatchers.IO) { lookup(context, pkg) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: RuntimeException) {
+            LocalAction.entries.forEach { policy.revoke(it) }
+            tick++
+            log.record(Event.LOCAL_GUARD_FAILED)
+            message = "Could not verify manager details. Local approvals cleared."
+            return false
         } finally { checking = false }
-        if (generation == before && matchesReference(pkg, identities.getString(pkg, null), current)) return true
+        if (generation != before) return false
+        if (matchesReference(pkg, identities.getString(pkg, null), current)) return true
         LocalAction.entries.forEach { policy.revoke(it) }
         tick++
         log.record(Event.LOCAL_GUARD_FAILED)
@@ -79,6 +124,10 @@ internal class LocalConsent(private val context: Context, private val log: Activ
 
     fun ask(action: LocalAction, run: () -> Unit) {
         if (prompt != null || reuse != null || checking) return
+        if (!scanned) {
+            message = "Wait for the first manager scan, then tap again."
+            return
+        }
         message = ""
         if (policy.isBlocked(action)) {
             log.record(action.event(LocalEvent.BLOCKED))
@@ -124,6 +173,10 @@ internal class LocalConsent(private val context: Context, private val log: Activ
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("VictorSU controls only the two diagnostic buttons below. Provider permissions, client checks, recovery and module changes are separate.")
                         Text("Blocks survive restarts. Unblocking returns to asking each time. Blocking or revoking cannot stop a command already running.")
+                        OutlinedButton(
+                            enabled = LocalAction.entries.any { !blocked(it) },
+                            onClick = ::blockAll
+                        ) { Text("Block both diagnostics") }
                         ApprovalRows(true)
                         HorizontalDivider()
                         IdentityPanel(required, ::changeGuard)
@@ -149,7 +202,7 @@ internal class LocalConsent(private val context: Context, private val log: Activ
     @Composable
     fun Controls() {
         val scope = rememberCoroutineScope()
-        if (checking) Text("Checking app identity…")
+        if (checking) Text("Checking manager details and app identity…")
         reuse?.let { pending ->
             LaunchedEffect(pending) {
                 val (action, run) = pending
@@ -170,7 +223,7 @@ internal class LocalConsent(private val context: Context, private val log: Activ
             }
         }
         Text("VictorSU · Local approvals", style = MaterialTheme.typography.titleLarge)
-        Text("Only these two buttons are covered. Your root manager still decides access. Timed approvals end when you leave System Center or recreate the screen.")
+        Text("Only these two buttons are covered. Your root manager still decides access. Timed approvals end on a manager change, leaving System Center or screen recreation.")
         ApprovalRows(false)
         if (message.isNotEmpty()) Text(message)
         prompt?.let { item ->

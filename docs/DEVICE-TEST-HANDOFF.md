@@ -79,3 +79,15 @@ Add one row per test to a new file `docs/DEVICE-RESULTS.md` in a PR:
 | | | | none, or the manager and version shown | 1.1 | pass / fail / skipped | what was seen |
 
 Use pass only for what was observed. Link screenshots if the connector can attach them. When every row of a tier passes, update the matching "Device validation pending" notes in docs/GUIDE.md in the same PR.
+
+## Combined preview checks · 0.13.0-preview
+
+Use the artifact from the integration PR for this section. Record the commit, APK variant and device details with every result. Physical results are pending.
+
+1. Inspect a trusted boot image and compare it against its full OTA and backup. Export to a fresh destination and check that the two earlier results remain. Close the review, recheck the private copy and confirm those results have cleared.
+2. Inspect the same image under APatch and KernelSU. Record missing or unreadable settings as unknown. Compare a supplied module with a deliberately different digest, then clear the reference and confirm that the comparison returns.
+3. On the spare test device, confirm a manager package change resets local diagnostic timers and dismisses a pending approval. Verify that a saved block remains. Skip this case if no controlled test package change is available.
+
+### Rootless block and restart test
+
+Use a disposable install. Block both diagnostics, close Superuser and verify the UID button is disabled. Force-stop and reopen. Unblock only Check root access. Verify the module row remains blocked and the UID check prompts again. Choose Deny and confirm VictorRoot reports that it sent no command. The CI navigation test covers this sequence.

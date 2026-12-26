@@ -30,7 +30,8 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
     var current by remember { mutableStateOf<StockImage?>(null) }
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
     var requireBuild by rememberSaveable { mutableStateOf(false) }
-    var buildResult by remember { mutableStateOf<Pair<String, BuildCheck>?>(null) }
+    var buildResult by remember { mutableStateOf<BuildCheck?>(null) }
+    var configResult by remember { mutableStateOf<String?>(null) }
     var reference by remember { mutableStateOf("") }
     var romComparison by remember { mutableStateOf<RomComparison?>(null) }
     var requestedPartition by remember { mutableStateOf<String?>(null) }
@@ -45,22 +46,27 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
         .sortedByDescending { it.lastModified() }.map { it.name.removePrefix("stock-").removeSuffix(".img") }
     LaunchedEffect(Unit) { stored = withContext(Dispatchers.IO) { refreshList() } }
 
-    fun runTask(ota: (() -> BuildCheck)? = null, restoring: Boolean = false, exporting: Boolean = false, compared: (() -> StockImage?)? = null, task: () -> StockImage?) {
+    fun applyEvidence(item: ImageEvidence) {
+        buildResult = item.importedBuild
+        reference = item.reference
+        romComparison = item.rom
+        backupResult = item.backup
+        configResult = item.externalConfig
+    }
+
+    fun runTask(newSource: Boolean = false, ota: (() -> BuildCheck)? = null, restoring: Boolean = false, exporting: Boolean = false, compared: (() -> StockImage?)? = null, task: () -> StockImage?) {
         if (busy) return
         busy = true
         candidate = null
-        backupResult = null
-        romComparison = null
-        val currentDigest = current?.digest
+        val previous = ImageEvidence(current?.digest, buildResult, reference, romComparison, backupResult, configResult)
+        applyEvidence(ImageEvidence(null))
         current = null
         status = ""
         work = scope.launch {
             try {
                 current = runInterruptible(Dispatchers.IO) { task() }
                 val selected = current
-                if (selected?.digest != currentDigest) reference = ""
-                if (ota != null && selected != null) buildResult = selected.digest to ota()
-                else if (selected?.digest != buildResult?.first) buildResult = null
+                applyEvidence(previous.afterTask(selected?.digest, newSource || restoring, ota?.invoke()))
                 candidate = compared?.invoke()
                 status = if (restoring) "Private copy verified against the included checksum. Confirm the original source separately." else if (exporting) "Export verified by reading back the saved file." else if (current == null) "Private copy deleted." else "Image read and checksum verified."
                 stored = withContext(Dispatchers.IO) { refreshList() }
@@ -94,22 +100,25 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
 
     val phoneRelease = remember { System.getProperty("os.version").orEmpty() }
     val kernel = remember { kernelCheck(phoneRelease) }
-    var moduleVersion by remember { mutableStateOf<String?>(null) }
+    var moduleFile by remember { mutableStateOf<ModuleInspection?>(null) }
+    var moduleReference by remember { mutableStateOf("") }
+    val moduleCheck = moduleFile?.let { checkReference(moduleReference, it.digest) }
     val arm64 = remember { "arm64-v8a" in Build.SUPPORTED_ABIS }
     var moduleResult by remember { mutableStateOf("") }
     val modulePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !busy) {
             busy = true
             moduleResult = ""
-            moduleVersion = null
+            moduleFile = null
+            moduleReference = ""
             work = scope.launch {
                 try {
-                    val release = runInterruptible(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.use { moduleRelease(it) }
+                    val inspectedModule = runInterruptible(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { inspectModuleFile(it) }
                             ?: throw IOException()
                     }
-                    moduleVersion = release
-                    moduleResult = if (arm64) compareModule(kernel, release) else "ARM64 device support unconfirmed."
+                    moduleFile = inspectedModule
+                    moduleResult = if (arm64) compareModule(kernel, inspectedModule.release) else "ARM64 device support unconfirmed."
                 } catch (e: CancellationException) {
                     moduleResult = "Module check canceled."
                     throw e
@@ -128,7 +137,6 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
         }
     }
 
-    var configResult by remember { mutableStateOf<String?>(null) }
     val configPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !busy && route == RootMethod.APATCH) {
             busy = true
@@ -158,7 +166,7 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) runTask {
+        if (uri != null) runTask(newSource = true) {
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException()
             context.contentResolver.openInputStream(uri)?.use { StockStore.stage(dir, it) } ?: throw IOException()
         }
@@ -177,7 +185,7 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
                             ImageBackup.matches(it, selected)
                         } ?: throw IOException()
                     }
-                    backupResult = if (same) "Backup image and checksum match this selection."
+                    backupResult = if (same) "Last backup check · Image and checksum matched this selection."
                         else "Different image. The backup checksum is consistent but the image differs from this selection."
                 } catch (e: CancellationException) {
                     backupResult = "Backup check canceled."
@@ -372,10 +380,27 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
                 kernel.target?.let { Text("Running kernel target · $it") }
                 OutlinedButton(enabled = !busy, onClick = {
                     moduleResult = ""
-                    moduleVersion = null
+                    moduleFile = null
+                    moduleReference = ""
                     modulePicker.launch(arrayOf("*/*"))
                 }) { Text("Inspect KernelSU-V module") }
-                if (moduleResult.isNotBlank()) Text(moduleResult)
+                moduleFile?.let { file ->
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text("Module SHA-256\n" + file.digest)
+                    }
+                    OutlinedTextField(value = moduleReference, singleLine = true,
+                        onValueChange = { moduleReference = it.take(256) },
+                        label = { Text("Expected module SHA-256 (optional)") },
+                        isError = moduleCheck?.permitsPreview == false,
+                        modifier = Modifier.fillMaxWidth())
+                    Text(when (moduleCheck) {
+                        ReferenceCheck.INVALID -> "Enter 64 hexadecimal characters."
+                        ReferenceCheck.MISMATCH -> "Module digest differs. Check the file and source."
+                        ReferenceCheck.MATCH -> "Module digest matches the reference. Publisher identity remains unverified."
+                        else -> "Compare with a trusted digest for the uncompressed module."
+                    })
+                }
+                if (moduleResult.isNotBlank() && moduleCheck?.permitsPreview != false) Text(moduleResult)
             }
             Text("Compares the running phone with module metadata. The selected boot image is checked separately. No module is loaded or installed.")
         }
@@ -412,9 +437,15 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
         Text("Reads a raw .img up to 512 MiB. Checks header layout and compares SHA-256 after copying. This cannot prove authenticity, build compatibility or absence of earlier patches.")
         if (status.isNotBlank()) Text(status)
         current?.let { image ->
-            buildResult?.takeIf { it.first == image.digest }?.let {
-                Text("Original OTA import · " + it.second.summary, style = MaterialTheme.typography.titleMedium)
+            buildResult?.let {
+                Text("Original OTA import · " + it.summary, style = MaterialTheme.typography.titleMedium)
             }
+            TextButton(enabled = !busy, onClick = {
+                applyEvidence(ImageEvidence(null))
+                current = null
+                candidate = null
+                status = "Review closed. Private copies are unchanged."
+            }) { Text("Close image review") }
             Text("Header v${image.version} · ${image.bytes} bytes\nKernel · ${image.kernel} bytes\nRamdisk · ${image.ramdisk} bytes")
             Text(image.assessment(route))
             OutlinedButton(enabled = !busy, onClick = {
@@ -458,23 +489,36 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
                     }
                 }
             }
-            if (route == RootMethod.KERNELSU && arm64) {
+            if ((route == RootMethod.KERNELSU && arm64) || route == RootMethod.APATCH) {
                 if (image.kernel == 0L) {
                     Text("No kernel in this image. Inspect the matching boot.img to compare kernel targets.")
                 } else {
-                    var banner by remember(image.digest) { mutableStateOf<String?>(null) }
+                    var report by remember(image.digest) { mutableStateOf<KernelReport?>(null) }
                     var scan by remember(image.digest) { mutableStateOf("Reading the image kernel…") }
                     LaunchedEffect(image.digest) {
                         try {
-                            banner = runInterruptible(Dispatchers.IO) { inspectKernel(dir, image) }
-                            scan = "No unique kernel release found. Only raw and gzip kernels up to 128 MiB are checked."
+                            report = runInterruptible(Dispatchers.IO) { inspectKernel(dir, image) }
+                            scan = "Kernel scan unavailable. Raw, gzip, XZ and framed LZ4 scans are limited to 128 MiB."
                         } catch (_: IOException) {
                             scan = "Kernel read or checksum failed. Recheck the original image."
                         } catch (_: SecurityException) {
                             scan = "Kernel read denied."
                         }
                     }
-                    Text(banner?.let { kernelSummary(phoneRelease, it, moduleVersion) } ?: scan)
+                    val checked = report
+                    if (checked == null) Text(scan) else {
+                        Text("Image kernel · " + checked.format)
+                        if (route == RootMethod.APATCH) {
+                            Text("Embedded configuration · " + (checked.config?.message
+                                ?: "No embedded settings found. Check a matching .config separately."))
+                            Text("The embedded settings describe this image. They cannot confirm which kernel is running.")
+                        } else if (moduleCheck?.permitsPreview == false) {
+                            Text("Module comparison paused. Resolve the module checksum first.")
+                        } else {
+                            Text(checked.release?.let { kernelSummary(phoneRelease, it, moduleFile?.release) }
+                                ?: "No unique kernel release found.")
+                        }
+                    }
                 }
             }
             val check = checkReference(reference, image.digest)

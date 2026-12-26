@@ -11,6 +11,19 @@ internal enum class Decision { DENY, ONCE, FIFTEEN_MINUTES }
 internal class VictorPolicy(private val clock: () -> Long) {
     class Request internal constructor(val action: LocalAction, internal val created: Long)
     private var pending: Request? = null
+    private var observed: Map<String, Status>? = null
+
+    // Only completed scans establish a baseline. Losing or gaining visibility also matters.
+    @Synchronized fun updateManagers(scan: Map<Manager, Status>): Boolean {
+        val next = requireNotNull(managerSnapshot(scan))
+        val previous = observed
+        observed = next
+        if (previous == next) return false
+        val invalidate = pending != null || starts.isNotEmpty()
+        pending = null
+        starts.clear()
+        return previous != null || invalidate
+    }
     private val onceOnly = mutableSetOf<LocalAction>()
 
     @Synchronized fun setOnceOnly(action: LocalAction, enabled: Boolean) {
@@ -21,6 +34,12 @@ internal class VictorPolicy(private val clock: () -> Long) {
     private val blocks = mutableSetOf<LocalAction>()
 
     @Synchronized fun isBlocked(action: LocalAction) = action in blocks
+
+    @Synchronized fun blockAll() {
+        pending = null
+        starts.clear()
+        blocks.addAll(LocalAction.entries)
+    }
 
     @Synchronized fun setBlocked(action: LocalAction, blocked: Boolean) {
         revoke(action)

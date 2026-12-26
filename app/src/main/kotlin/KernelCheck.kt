@@ -31,6 +31,14 @@ internal fun kernelCheck(release: String): KernelCheck {
         else KernelCheck(null, "No module target for $target in the pinned build matrix.")
 }
 
+internal data class ModuleInspection(val release: String, val digest: String)
+
+internal fun inspectModuleFile(input: InputStream): ModuleInspection {
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+    val release = moduleRelease(java.security.DigestInputStream(input, digest))
+    return ModuleInspection(release, digest.digest().joinToString("") { "%02x".format(it) })
+}
+
 // Only read section metadata from a bounded, uncompressed ELF64 ARM64 relocatable file.
 internal fun moduleRelease(input: InputStream): String {
     val out = ByteArrayOutputStream()

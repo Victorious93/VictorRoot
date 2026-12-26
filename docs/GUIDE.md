@@ -320,3 +320,15 @@ Device test
 3. Edit one byte of the listing, keep the old signature, and confirm rejection. Then try an expired listing and an older listing after a newer one.
 4. Download and review one module. Change its listed SHA-256 and confirm rejection. Check the app cache holds no `catalog-` files afterwards.
 5. Try an `http://` address and confirm it is refused. Turn on airplane mode and confirm a clear error.
+
+## 0.13.0-preview · Combined diagnostics and image review
+
+This preview combines #43, #44 and #45. On a selected boot image, the installer reads raw, gzip, XZ and framed LZ4 kernel data. APatch displays embedded settings separately from the manually selected configuration. KernelSU distinguishes exact release differences and accepts a SHA-256 reference for the uncompressed module.
+
+Exporting or comparing the same image preserves earlier checks. A fresh import or restore starts a separate review, even for identical bytes. Close image review keeps private files intact. Manager changes invalidate pending local approvals and timers for both diagnostics. Saved restrictions stay in place.
+
+No new install engine or partition writes are included. Follow the [device test handoff](DEVICE-TEST-HANDOFF.md) before drawing conclusions about a physical phone.
+
+### Block both diagnostics
+
+In System Center → Superuser, **Block both diagnostics** clears both local timers and pending approvals and saves both blocks together. Unblock the UID check and module scan independently. Each returns to asking, with existing one-time limits and identity rules preserved. This does not interrupt a running operation or change another app’s root grants.
