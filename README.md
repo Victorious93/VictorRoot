@@ -1,5 +1,7 @@
 # VictorRoot
 
+**0.13.0-preview** combines kernel inspection, local approval resets and image review fixes. [Device checks](docs/DEVICE-TEST-HANDOFF.md) remain pending.
+
 An Android root manager and installer in development, with an offline System Center. The goal is to install and manage a user-selected root implementation on supported hardware. The standard installer prepares images. An experimental ARM64 build also creates Magisk-V test files. VictorRoot inventories manager apps in the current Android profile and displays device, OS, kernel, security patch and ABI details.
 
 ## Root installer · preparation
@@ -170,11 +172,11 @@ Install the local APK. Moving from a differently signed CI build requires removi
 
 Choose KernelSU in Root installer. The running kernel release is compared with the [fork’s build matrix](https://github.com/Victorious93/KernelSU-V/blob/aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15/.github/workflows/build-lkm.yml). Android version alone cannot select a module. If the kernel omits the Android tag or the required 6.18 generation, the result stays unresolved.
 
-**Inspect KernelSU-V module** reads an uncompressed ARM64 kernelsu.ko up to 16 MiB. It compares the ELF module's vermagic with the running phone, independently of any saved boot image. A shared target cannot establish provenance, signatures, symbol compatibility or bootability. The check never loads or saves the module. Installation remains pending.
+**Inspect KernelSU-V module** reads an uncompressed ARM64 kernelsu.ko up to 16 MiB. It compares the ELF module's vermagic with the running phone, independently of any saved boot image. A shared target cannot establish provenance, signatures, symbol compatibility or bootability. Compare the displayed SHA-256 against an independent reference for the uncompressed .ko. Invalid or mismatched values pause the module comparison. Selecting another module clears the reference. A shared build target can still have different exact release strings. The check never loads or saves the module. Installation remains pending.
 
 ### Compare the staged boot kernel
 
-With KernelSU selected on ARM64, inspect or recheck a boot image. VictorRoot scans only its kernel section for a Linux release banner and checks that section against its saved SHA-256. Raw and gzip scans are limited to 128 MiB of input and expanded data. Missing, conflicting or unreadable banners leave the result unresolved. A kernel-free init_boot image requires a separate matching boot image for this check.
+With KernelSU selected on ARM64, inspect or recheck a boot image. VictorRoot scans only its kernel section for a Linux release banner and checks that section against its saved SHA-256. Raw, gzip, XZ and framed LZ4 scans are limited to 128 MiB of input and expanded data. Missing, conflicting or unreadable banners leave the result unresolved. A kernel-free init_boot image requires a separate matching boot image for this check.
 
 Inspect a module to compare the three build targets. A release difference between the image and the running phone is reported even if their target labels agree. The banner is an identification hint. Verify the complete image digest separately against a trusted reference. No installation or partition writes are performed.
 
@@ -202,7 +204,9 @@ The streaming reader sees text metadata only when it precedes payload.bin. A mis
 
 Open **Providers** to see the available tools, visible manager apps and optional client version check. Choose a method to open its installer. Package visibility and the reported client family cannot authorize superuser requests.
 
-Under **APatch**, choose **Check kernel configuration** and select a plain UTF-8 kernel .config file up to 2 MiB. The check reads the two symbol settings described in the [upstream requirements](https://github.com/bmax121/APatch#requirements). The device ABI is shown separately. No root request, file retention, installation or module loading occurs during this check. A configuration file may belong to a different kernel. APatch-V patching is still pending.
+With **APatch** selected, inspect a kernel-bearing boot image. The installer looks for a bounded gzip configuration between Linux IKCONFIG markers inside the checked kernel section. It shows the two symbol settings separately from any external configuration. Missing or ambiguous settings cannot confirm support. Legacy LZ4 is unsupported.
+
+For a manual check under **APatch**, choose **Check kernel configuration** and select a plain UTF-8 kernel .config file up to 2 MiB. The check reads the two symbol settings described in the [upstream requirements](https://github.com/bmax121/APatch#requirements). The device ABI is shown separately. No root request, file retention, installation or module loading occurs during this check. A configuration file may belong to a different kernel. APatch-V patching is still pending.
 
 ## 0.8.0 · VictorSU local approvals
 
@@ -256,6 +260,10 @@ Discover filters eight offline references by name or purpose. Category links ope
 In System Center → Superuser → App identity, select an app, independently verify its certificates and save its reference. Choose **Require** to check that package before every UID check and module scan, including taps during a timed approval. The default is off. A failed check cancels the request and clears both timed approvals. Forgetting the required reference keeps the checks locked. To return to ordinary prompts, choose **Stop requiring identity**.
 
 This checks a visible Android package at request time. It cannot authenticate the process answering su or control other apps.
+
+## Manager changes and local approvals
+
+VictorSU checks manager package visibility, version and update time on completed dashboard scans and before reusing or accepting an approval. A change cancels pending local prompts and both diagnostic timers. Blocks, one-time-only rules and saved identity requirements stay in effect. Tap again to start a new request. Shizuku alone does not reset these timers. The scan cannot authenticate the process answering su or stop work already running.
 
 ## 0.12.0 · Separate diagnostic rules
 
