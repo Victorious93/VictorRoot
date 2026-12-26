@@ -99,7 +99,7 @@ internal class LocalConsent(private val context: Context, private val log: Activ
             return false
         } finally { checking = false }
         if (generation != before) return false
-        if (pkg != null && matchesReference(pkg, identities.getString(pkg, null), current)) return true
+        if (matchesReference(pkg, identities.getString(pkg, null), current)) return true
         LocalAction.entries.forEach { policy.revoke(it) }
         tick++
         log.record(Event.LOCAL_GUARD_FAILED)
