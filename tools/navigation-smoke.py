@@ -41,6 +41,30 @@ def tap(label):
     adb("shell", "input", "tap", str((x + right) // 2), str((y + bottom) // 2))
 
 
+def check_blocks():
+    tap("Superuser")
+    tap("Block both diagnostics")
+    find("Check root access · Blocked")
+    find("Scan module folders · Blocked")
+    screenshot("blocked")
+    tap("Close")
+    find("UID check blocked in Superuser")
+    adb("shell", "am", "force-stop", PACKAGE)
+    adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
+    find("UID check blocked in Superuser")
+    tap("Superuser")
+    find("Scan module folders · Blocked")
+    tap("Unblock · Check root access")
+    find("Check root access · Ask each time")
+    find("Scan module folders · Blocked")
+    screenshot("independent-unblock")
+    tap("Close")
+    tap("Check root access")
+    find("Allow once")
+    tap("Deny")
+    find("Request canceled or expired. No command sent.")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     adb("shell", "wm", "density", "280")
@@ -66,6 +90,7 @@ def main():
         screenshot(name)
     adb("shell", "input", "keyevent", "BACK")
     find("SUPERUSER CHECK")
+    check_blocks()
 
 
 if __name__ == "__main__":

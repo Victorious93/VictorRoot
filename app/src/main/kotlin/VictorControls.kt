@@ -45,6 +45,21 @@ internal class LocalConsent(private val context: Context, private val log: Activ
         blocks.forEach { policy.setBlocked(it, true) }
     }
 
+    private fun blockAll() {
+        generation++
+        policy.blockAll()
+        prompt = null
+        reuse = null
+        val changed = LocalAction.entries.filterNot { blocked(it) }
+        blocks = LocalAction.entries.toSet()
+        val edit = prefs.edit()
+        blocks.forEach { edit.putBoolean(it.name, true) }
+        edit.apply()
+        changed.forEach { log.record(it.event(LocalEvent.OFF)) }
+        message = "Both diagnostics blocked. Unblock each separately in Superuser."
+        tick++
+    }
+
     private fun updateBlock(action: LocalAction) {
         generation++
         val deny = !blocked(action)
@@ -158,6 +173,10 @@ internal class LocalConsent(private val context: Context, private val log: Activ
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("VictorSU controls only the two diagnostic buttons below. Provider permissions, client checks, recovery and module changes are separate.")
                         Text("Blocks survive restarts. Unblocking returns to asking each time. Blocking or revoking cannot stop a command already running.")
+                        OutlinedButton(
+                            enabled = LocalAction.entries.any { !blocked(it) },
+                            onClick = ::blockAll
+                        ) { Text("Block both diagnostics") }
                         ApprovalRows(true)
                         HorizontalDivider()
                         IdentityPanel(required, ::changeGuard)

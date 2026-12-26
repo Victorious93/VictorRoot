@@ -43,6 +43,29 @@ class VictorPolicyTest {
         assertTrue(policy.decide(policy.request(modules), Decision.ONCE))
     }
 
+    @Test fun blockAllCancelsTimersAndPendingWithoutWeakeningSavedRules() {
+        LocalAction.entries.forEach {
+            assertTrue(policy.decide(policy.request(it), Decision.FIFTEEN_MINUTES))
+        }
+        val pending = policy.request(uid)
+        policy.blockAll()
+        policy.blockAll()
+        assertFalse(policy.decide(pending, Decision.ONCE))
+        for (action in LocalAction.entries) {
+            assertTrue(policy.isBlocked(action))
+            assertEquals(0L, policy.remaining(action))
+            assertFalse(policy.decide(policy.request(action), Decision.ONCE))
+        }
+        policy.setBlocked(uid, false)
+        assertTrue(policy.isBlocked(modules))
+        assertTrue(policy.decide(policy.request(uid), Decision.ONCE))
+        policy.setOnceOnly(uid, true)
+        policy.blockAll()
+        policy.setBlocked(uid, false)
+        assertFalse(policy.decide(policy.request(uid), Decision.FIFTEEN_MINUTES))
+        assertTrue(policy.decide(policy.request(uid), Decision.ONCE))
+    }
+
     @Test fun onceIsNotReusable() {
         val request = policy.request(uid)
         assertTrue(policy.decide(request, Decision.ONCE))

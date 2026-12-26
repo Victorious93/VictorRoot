@@ -328,3 +328,7 @@ This preview combines #43, #44 and #45. On a selected boot image, the installer 
 Exporting or comparing the same image preserves earlier checks. A fresh import or restore starts a separate review, even for identical bytes. Close image review keeps private files intact. Manager changes invalidate pending local approvals and timers for both diagnostics. Saved restrictions stay in place.
 
 No new install engine or partition writes are included. Follow the [device test handoff](DEVICE-TEST-HANDOFF.md) before drawing conclusions about a physical phone.
+
+### Block both diagnostics
+
+In System Center → Superuser, **Block both diagnostics** clears both local timers and pending approvals and saves both blocks together. Unblock the UID check and module scan independently. Each returns to asking, with existing one-time limits and identity rules preserved. This does not interrupt a running operation or change another app’s root grants.
