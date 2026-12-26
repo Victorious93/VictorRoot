@@ -159,6 +159,7 @@ internal fun kernelSummary(phone: String, release: String, module: String?): Str
         running.target == null || image.target == null -> "Cannot confirm a shared kernel target."
         selected == null -> "Inspect a module to compare all three targets."
         selected.target == null -> "Module target unresolved."
+        module != release -> "Target labels agree but the module and image releases differ. Verify the exact module build."
         else -> "All three target labels agree. Compatibility and bootability remain unverified."
     }
     return "Image kernel · $release\nImage target · " + (image.target ?: image.reason) + "\n" + verdict

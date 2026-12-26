@@ -82,6 +82,7 @@ class ImageKernelTest {
 
     @Test fun checksThreeInputsIndependently() {
         assertTrue(kernelSummary(phone, phone, phone).contains("All three"))
+        assertTrue(kernelSummary(phone, phone, "6.1.26-android14-3").contains("releases differ"))
         assertTrue(kernelSummary(phone, phone, null).contains("Inspect a module"))
         assertTrue(kernelSummary(phone, phone, "4.19.1").contains("unresolved"))
         assertTrue(kernelSummary(phone, phone, "6.6.2-android15").contains("Conflicting"))

@@ -170,7 +170,7 @@ Install the local APK. Moving from a differently signed CI build requires removi
 
 Choose KernelSU in Root installer. The running kernel release is compared with the [fork’s build matrix](https://github.com/Victorious93/KernelSU-V/blob/aa2bf79f14b2ccb416f6e9cf5cc7ff3d76210e15/.github/workflows/build-lkm.yml). Android version alone cannot select a module. If the kernel omits the Android tag or the required 6.18 generation, the result stays unresolved.
 
-**Inspect KernelSU-V module** reads an uncompressed ARM64 kernelsu.ko up to 16 MiB. It compares the ELF module's vermagic with the running phone, independently of any saved boot image. A shared target cannot establish provenance, signatures, symbol compatibility or bootability. The check never loads or saves the module. Installation remains pending.
+**Inspect KernelSU-V module** reads an uncompressed ARM64 kernelsu.ko up to 16 MiB. It compares the ELF module's vermagic with the running phone, independently of any saved boot image. A shared target cannot establish provenance, signatures, symbol compatibility or bootability. Compare the displayed SHA-256 against an independent reference for the uncompressed .ko. Invalid or mismatched values pause the module comparison. Selecting another module clears the reference. A shared build target can still have different exact release strings. The check never loads or saves the module. Installation remains pending.
 
 ### Compare the staged boot kernel
 

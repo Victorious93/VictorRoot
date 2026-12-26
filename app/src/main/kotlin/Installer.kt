@@ -94,22 +94,25 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
 
     val phoneRelease = remember { System.getProperty("os.version").orEmpty() }
     val kernel = remember { kernelCheck(phoneRelease) }
-    var moduleVersion by remember { mutableStateOf<String?>(null) }
+    var moduleFile by remember { mutableStateOf<ModuleInspection?>(null) }
+    var moduleReference by remember { mutableStateOf("") }
+    val moduleCheck = moduleFile?.let { checkReference(moduleReference, it.digest) }
     val arm64 = remember { "arm64-v8a" in Build.SUPPORTED_ABIS }
     var moduleResult by remember { mutableStateOf("") }
     val modulePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && !busy) {
             busy = true
             moduleResult = ""
-            moduleVersion = null
+            moduleFile = null
+            moduleReference = ""
             work = scope.launch {
                 try {
-                    val release = runInterruptible(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.use { moduleRelease(it) }
+                    val inspectedModule = runInterruptible(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { inspectModuleFile(it) }
                             ?: throw IOException()
                     }
-                    moduleVersion = release
-                    moduleResult = if (arm64) compareModule(kernel, release) else "ARM64 device support unconfirmed."
+                    moduleFile = inspectedModule
+                    moduleResult = if (arm64) compareModule(kernel, inspectedModule.release) else "ARM64 device support unconfirmed."
                 } catch (e: CancellationException) {
                     moduleResult = "Module check canceled."
                     throw e
@@ -372,10 +375,27 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
                 kernel.target?.let { Text("Running kernel target · $it") }
                 OutlinedButton(enabled = !busy, onClick = {
                     moduleResult = ""
-                    moduleVersion = null
+                    moduleFile = null
+                    moduleReference = ""
                     modulePicker.launch(arrayOf("*/*"))
                 }) { Text("Inspect KernelSU-V module") }
-                if (moduleResult.isNotBlank()) Text(moduleResult)
+                moduleFile?.let { file ->
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text("Module SHA-256\n" + file.digest)
+                    }
+                    OutlinedTextField(value = moduleReference, singleLine = true,
+                        onValueChange = { moduleReference = it.take(256) },
+                        label = { Text("Expected module SHA-256 (optional)") },
+                        isError = moduleCheck?.permitsPreview == false,
+                        modifier = Modifier.fillMaxWidth())
+                    Text(when (moduleCheck) {
+                        ReferenceCheck.INVALID -> "Enter 64 hexadecimal characters."
+                        ReferenceCheck.MISMATCH -> "Module digest differs. Check the file and source."
+                        ReferenceCheck.MATCH -> "Module digest matches the reference. Publisher identity remains unverified."
+                        else -> "Compare with a trusted digest for the uncompressed module."
+                    })
+                }
+                if (moduleResult.isNotBlank() && moduleCheck?.permitsPreview != false) Text(moduleResult)
             }
             Text("Compares the running phone with module metadata. The selected boot image is checked separately. No module is loaded or installed.")
         }
@@ -481,8 +501,10 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
                             Text("Embedded configuration · " + (checked.config?.message
                                 ?: "No embedded settings found. Check a matching .config separately."))
                             Text("The embedded settings describe this image. They cannot confirm which kernel is running.")
+                        } else if (moduleCheck?.permitsPreview == false) {
+                            Text("Module comparison paused. Resolve the module checksum first.")
                         } else {
-                            Text(checked.release?.let { kernelSummary(phoneRelease, it, moduleVersion) }
+                            Text(checked.release?.let { kernelSummary(phoneRelease, it, moduleFile?.release) }
                                 ?: "No unique kernel release found.")
                         }
                     }
