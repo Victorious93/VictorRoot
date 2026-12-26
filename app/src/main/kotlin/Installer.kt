@@ -458,23 +458,34 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
                     }
                 }
             }
-            if (route == RootMethod.KERNELSU && arm64) {
+            if ((route == RootMethod.KERNELSU && arm64) || route == RootMethod.APATCH) {
                 if (image.kernel == 0L) {
                     Text("No kernel in this image. Inspect the matching boot.img to compare kernel targets.")
                 } else {
-                    var banner by remember(image.digest) { mutableStateOf<String?>(null) }
+                    var report by remember(image.digest) { mutableStateOf<KernelReport?>(null) }
                     var scan by remember(image.digest) { mutableStateOf("Reading the image kernel…") }
                     LaunchedEffect(image.digest) {
                         try {
-                            banner = runInterruptible(Dispatchers.IO) { inspectKernel(dir, image) }
-                            scan = "No unique kernel release found. Only raw and gzip kernels up to 128 MiB are checked."
+                            report = runInterruptible(Dispatchers.IO) { inspectKernel(dir, image) }
+                            scan = "Kernel scan unavailable. Raw, gzip, XZ and framed LZ4 scans are limited to 128 MiB."
                         } catch (_: IOException) {
                             scan = "Kernel read or checksum failed. Recheck the original image."
                         } catch (_: SecurityException) {
                             scan = "Kernel read denied."
                         }
                     }
-                    Text(banner?.let { kernelSummary(phoneRelease, it, moduleVersion) } ?: scan)
+                    val checked = report
+                    if (checked == null) Text(scan) else {
+                        Text("Image kernel · " + checked.format)
+                        if (route == RootMethod.APATCH) {
+                            Text("Embedded configuration · " + (checked.config?.message
+                                ?: "No embedded settings found. Check a matching .config separately."))
+                            Text("The embedded settings describe this image. They cannot confirm which kernel is running.")
+                        } else {
+                            Text(checked.release?.let { kernelSummary(phoneRelease, it, moduleVersion) }
+                                ?: "No unique kernel release found.")
+                        }
+                    }
                 }
             }
             val check = checkReference(reference, image.digest)

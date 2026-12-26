@@ -174,7 +174,7 @@ Choose KernelSU in Root installer. The running kernel release is compared with t
 
 ### Compare the staged boot kernel
 
-With KernelSU selected on ARM64, inspect or recheck a boot image. VictorRoot scans only its kernel section for a Linux release banner and checks that section against its saved SHA-256. Raw and gzip scans are limited to 128 MiB of input and expanded data. Missing, conflicting or unreadable banners leave the result unresolved. A kernel-free init_boot image requires a separate matching boot image for this check.
+With KernelSU selected on ARM64, inspect or recheck a boot image. VictorRoot scans only its kernel section for a Linux release banner and checks that section against its saved SHA-256. Raw, gzip, XZ and framed LZ4 scans are limited to 128 MiB of input and expanded data. Missing, conflicting or unreadable banners leave the result unresolved. A kernel-free init_boot image requires a separate matching boot image for this check.
 
 Inspect a module to compare the three build targets. A release difference between the image and the running phone is reported even if their target labels agree. The banner is an identification hint. Verify the complete image digest separately against a trusted reference. No installation or partition writes are performed.
 
@@ -202,7 +202,9 @@ The streaming reader sees text metadata only when it precedes payload.bin. A mis
 
 Open **Providers** to see the available tools, visible manager apps and optional client version check. Choose a method to open its installer. Package visibility and the reported client family cannot authorize superuser requests.
 
-Under **APatch**, choose **Check kernel configuration** and select a plain UTF-8 kernel .config file up to 2 MiB. The check reads the two symbol settings described in the [upstream requirements](https://github.com/bmax121/APatch#requirements). The device ABI is shown separately. No root request, file retention, installation or module loading occurs during this check. A configuration file may belong to a different kernel. APatch-V patching is still pending.
+With **APatch** selected, inspect a kernel-bearing boot image. The installer looks for a bounded gzip configuration between Linux IKCONFIG markers inside the checked kernel section. It shows the two symbol settings separately from any external configuration. Missing or ambiguous settings cannot confirm support. Legacy LZ4 is unsupported.
+
+For a manual check under **APatch**, choose **Check kernel configuration** and select a plain UTF-8 kernel .config file up to 2 MiB. The check reads the two symbol settings described in the [upstream requirements](https://github.com/bmax121/APatch#requirements). The device ABI is shown separately. No root request, file retention, installation or module loading occurs during this check. A configuration file may belong to a different kernel. APatch-V patching is still pending.
 
 ## 0.8.0 · VictorSU local approvals
 
