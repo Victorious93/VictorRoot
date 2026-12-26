@@ -41,6 +41,20 @@ def tap(label):
     adb("shell", "input", "tap", str((x + right) // 2), str((y + bottom) // 2))
 
 
+def check_uid_disabled():
+    label = "UID check blocked in Superuser"
+    find(label)
+    root = ET.parse(OUT / "last.xml")
+    disabled = any(
+        node.get("package") == PACKAGE and node.get("enabled") == "false"
+        and any(child.get("text") == label for child in node.iter())
+        for node in root.iter("node")
+    )
+    if not disabled:
+        raise AssertionError("UID button is labeled blocked but still enabled")
+    print("UID button disabled", flush=True)
+
+
 def check_blocks():
     tap("Superuser")
     tap("Block both diagnostics")
@@ -48,10 +62,10 @@ def check_blocks():
     find("Scan module folders · Blocked")
     screenshot("blocked")
     tap("Close")
-    find("UID check blocked in Superuser")
+    check_uid_disabled()
     adb("shell", "am", "force-stop", PACKAGE)
     adb("shell", "am", "start", "-W", "-n", PACKAGE + "/.MainActivity")
-    find("UID check blocked in Superuser")
+    check_uid_disabled()
     tap("Superuser")
     find("Scan module folders · Blocked")
     tap("Unblock · Check root access")
