@@ -270,3 +270,11 @@ Under System Center → Superuser, choose **Limit to one-time approvals** for ei
 In App identity, save an independently verified reference and choose which action requires it. Clear an existing requirement before assigning a different package. Previous shared requirements carry over to both actions when upgrading in place. Changing requirements or failing a check clears both timers. Forgetting a reference leaves linked actions locked. These rules apply only to VictorRoot’s two local diagnostics.
 
 To check persistence, assign different packages, limit one action to single use, restart and check both rows. Forget one reference and verify that only the linked action fails its identity check. Clear that requirement and verify the other remains after restarting.
+
+## 0.14.0 preview · VictorSU rule backups
+
+Victorious <Victorious93@users.noreply.github.com>
+
+In System Center → Superuser, use **Export rules** before a clean install. Save the plain text document outside app storage. It contains diagnostic blocks, one-time limits and required package names. It excludes approvals, certificate references, logs, images and module state. Older builds without this feature cannot export these rules.
+
+On the new installation, choose **Review backup**, check both resulting rows and tap **Apply restrictions**. Import can only add restrictions. Conflicting packages reject the whole import. Applying changes clears both timers. Recheck missing identities independently in App identity before saving references. Import never calls su.

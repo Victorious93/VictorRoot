@@ -320,3 +320,13 @@ Device test
 3. Edit one byte of the listing, keep the old signature, and confirm rejection. Then try an expired listing and an older listing after a newer one.
 4. Download and review one module. Change its listed SHA-256 and confirm rejection. Check the app cache holds no `catalog-` files afterwards.
 5. Try an `http://` address and confirm it is refused. Turn on airplane mode and confirm a clear error.
+
+## 0.14.0 preview · VictorSU rule backups
+
+Victorious <Victorious93@users.noreply.github.com>
+
+In System Center → Superuser, use **Export rules** before a clean install. Save the plain text document outside app storage. It contains diagnostic blocks, one-time limits and required package names. It excludes approvals, certificate references, logs, images and module state. Older builds without this feature cannot export these rules.
+
+On the new installation, choose **Review backup**, check both resulting rows and tap **Apply restrictions**. Import can only add restrictions. Conflicting packages reject the whole import. Applying changes clears both timers. Recheck missing identities independently in App identity before saving references. Import never calls su.
+
+Fleet Guide handoff for Victorious · Test a blocked UID check and a single-use module scan. Export, review on a fresh installation and dismiss first. Confirm nothing changed. Review again, apply, restart and verify both rules. Check that a conflicting package blocks the import and an absent reference still cancels a diagnostic.
