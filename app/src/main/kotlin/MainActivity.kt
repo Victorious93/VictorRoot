@@ -30,19 +30,21 @@ private val muted = Color(0xFFB1C4CF)
 
 private data class Scan(val managers: Map<Manager, Status>, val health: List<Reading>, val time: Long = System.currentTimeMillis())
 
+@Suppress("DEPRECATION")
+internal fun managerInventory(packageManager: PackageManager) = inventory { id ->
+    try {
+        packageManager.getPackageInfo(id, 0).let { Status.Visible(it.versionName, it.lastUpdateTime) }
+    } catch (_: PackageManager.NameNotFoundException) {
+        Status.Unseen
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private var generation by mutableIntStateOf(0)
 
     override fun onResume() {
         super.onResume()
         generation++
-    }
-
-    @Suppress("DEPRECATION")
-    private fun lookup(id: String): Status = try {
-        packageManager.getPackageInfo(id, 0).let { Status.Visible(it.versionName, it.lastUpdateTime) }
-    } catch (_: PackageManager.NameNotFoundException) {
-        Status.Unseen
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,7 +55,7 @@ class MainActivity : ComponentActivity() {
             val results by produceState<Scan?>(null, generation) {
                 value = null
                 value = withContext(Dispatchers.IO) {
-                    Scan(inventory(::lookup), systemHealth(applicationContext))
+                    Scan(managerInventory(packageManager), systemHealth(applicationContext))
                 }
                 log.record(Event.SCAN)
             }
@@ -134,7 +136,8 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
             return@Column
         }
         val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
-        val consent = remember { LocalConsent(context, log) }
+        val consent = remember { LocalConsent(context, log, refresh) }
+        LaunchedEffect(results) { results?.let { consent.onScan(it.managers) } }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             consent.OpenDashboard()
             for (name in listOf("Access", "Health", "Managers", "Modules", "Activity", "Device")) {
