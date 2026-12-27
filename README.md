@@ -271,6 +271,10 @@ In App identity, save an independently verified reference and choose which actio
 
 To check persistence, assign different packages, limit one action to single use, restart and check both rows. Forget one reference and verify that only the linked action fails its identity check. Clear that requirement and verify the other remains after restarting.
 
+## Security checks
+
+`.github/workflows/security-scan.yml` scans for committed secrets (gitleaks, full git history) and known-vulnerable dependencies (osv-scanner, plus direct Gradle dependencies) on every pull request, on pushes to `main` and weekly. It is report-only: findings show as warnings and in the run summary, with secret values redacted, and never block a merge.
+
 ## 0.14.0 preview · VictorSU rule backups
 
 Victorious <Victorious93@users.noreply.github.com>
