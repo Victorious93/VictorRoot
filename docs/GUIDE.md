@@ -271,6 +271,8 @@ Device test
 
 ## Root evidence
 
+**Framework manager apps** under Root evidence lists Vector and LSPatch package visibility and version in the current profile. Use **Scan again** after changing apps. These checks run without root and stay in memory. Neither package counts as a root provider. A hidden or embedded manager can be missing, and a matching package ID cannot verify the publisher, framework activation or patched apps.
+
 Modification roadmap step 2, first part. `RootPanel`, `ClientPanel` and `ModulePanel` report their results to the dashboard through callbacks, and `observe` stores each with its time and the visible root manager set at that moment. `evidenceRows` shows Observed, Stale (the visible root manager set has changed since) or Unknown. Shizuku is not counted as a root provider. Nothing is written to storage, which keeps the earlier rule that the client version check is never persisted, and process death on reboot clears it.
 
 Not done: Zygisk, framework activation and module scope have no checks, so their rows are permanently Unknown. Provider version comes only from the client's self-report.

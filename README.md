@@ -40,6 +40,8 @@ A successful result requires exit code zero and only UID 0 in the trimmed output
 
 ## Root evidence
 
+**Framework manager apps** under Root evidence lists Vector and LSPatch package visibility and version in the current profile. Use **Scan again** after changing apps. These checks run without root and stay in memory. Neither package counts as a root provider. A hidden or embedded manager can be missing, and a matching package ID cannot verify the publisher, framework activation or patched apps.
+
 **Root evidence**, below the superuser client panel, keeps six kinds of evidence apart: manager apps, actual privilege, the superuser client's self-report, module folders, Zygisk activity and framework activation. Each row shows its source, the result and the time, or **Unknown** when nothing has been checked. A result turns **Stale** when the set of visible root manager apps changes, because it may describe a different provider. VictorRoot has no Zygisk or framework check yet, so those rows always say Unknown. Results stay in memory only and clear when the app closes or the phone restarts. The panel starts no checks of its own.
 
 ## Local activity

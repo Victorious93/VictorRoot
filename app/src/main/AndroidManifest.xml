@@ -9,6 +9,8 @@
         <package android:name="me.yuki.folk"/>
         <package android:name="com.sukisu.nova"/>
         <package android:name="moe.shizuku.privileged.api"/>
+        <package android:name="org.matrix.vector.manager"/>
+        <package android:name="org.lsposed.lspatch"/>
     </queries>
     <application android:icon="@drawable/victor" android:label="VictorRoot" android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
