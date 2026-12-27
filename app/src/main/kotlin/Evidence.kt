@@ -26,7 +26,7 @@ internal data class Observation(
     val stale: Boolean = false
 )
 
-private fun managerSnapshot(scan: Map<Manager, Status>?) =
+internal fun managerSnapshot(scan: Map<Manager, Status>?) =
     scan?.filterKeys { it.name in rootManagerNames }?.mapKeys { it.key.id }
 
 // A subsequent return to the same package set must not revive old scan results.
