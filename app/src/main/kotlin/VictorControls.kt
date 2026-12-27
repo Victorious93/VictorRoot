@@ -179,6 +179,27 @@ internal class LocalConsent(private val context: Context, private val log: Activ
                         ) { Text("Block both diagnostics") }
                         ApprovalRows(true)
                         HorizontalDivider()
+                        RuleTransfer(DiagnosticRules(blocks, onceOnly, required), context.packageName) { rules ->
+                            generation++
+                            prompt = null
+                            reuse = null
+                            blocks = rules.blocks
+                            onceOnly = rules.single
+                            required = rules.packages
+                            val edit = prefs.edit().remove("required_identity")
+                            LocalAction.entries.forEach { action ->
+                                policy.setBlocked(action, action in blocks)
+                                policy.setOnceOnly(action, action in onceOnly)
+                                edit.putBoolean(action.name, action in blocks)
+                                    .putBoolean("once_$action", action in onceOnly)
+                                    .putString(action.identityKey(), required[action])
+                            }
+                            edit.apply()
+                            tick++
+                            message = ""
+                            log.record(Event.LOCAL_RULE_IMPORT)
+                        }
+                        HorizontalDivider()
                         IdentityPanel(required, ::changeGuard)
                         HorizontalDivider()
                         Text("Approval history", style = MaterialTheme.typography.titleLarge)

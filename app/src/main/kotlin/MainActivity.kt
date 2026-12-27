@@ -28,16 +28,17 @@ import kotlinx.coroutines.withContext
 private val mint = Color(0xFF79E6C0)
 private val muted = Color(0xFFB1C4CF)
 
-private data class Scan(val managers: Map<Manager, Status>, val health: List<Reading>, val time: Long = System.currentTimeMillis())
+private data class Scan(val managers: Map<Manager, Status>, val health: List<Reading>, val frameworks: Map<Manager, Status>, val time: Long = System.currentTimeMillis())
 
 @Suppress("DEPRECATION")
-internal fun managerInventory(packageManager: PackageManager) = inventory { id ->
+private fun packageStatus(packageManager: PackageManager, id: String): Status =
     try {
         packageManager.getPackageInfo(id, 0).let { Status.Visible(it.versionName, it.lastUpdateTime) }
     } catch (_: PackageManager.NameNotFoundException) {
         Status.Unseen
     }
-}
+
+internal fun managerInventory(packageManager: PackageManager) = inventory { packageStatus(packageManager, it) }
 
 class MainActivity : ComponentActivity() {
     private var generation by mutableIntStateOf(0)
@@ -55,7 +56,8 @@ class MainActivity : ComponentActivity() {
             val results by produceState<Scan?>(null, generation) {
                 value = null
                 value = withContext(Dispatchers.IO) {
-                    Scan(managerInventory(packageManager), systemHealth(applicationContext))
+                    Scan(managerInventory(packageManager), systemHealth(applicationContext),
+                        frameworkInventory { packageStatus(packageManager, it) })
                 }
                 log.record(Event.SCAN)
             }
@@ -191,6 +193,17 @@ private fun Dashboard(results: Scan?, log: ActivityLog, refresh: () -> Unit) {
             }
             ClientPanel(log) { record(EvidenceKind.CLIENT, it.family.label + (it.version?.let { v -> " · version $v" } ?: "")) }
             EvidencePanel(evidence, results?.managers, results?.time)
+            Text("Framework manager apps", style = MaterialTheme.typography.titleMedium)
+            if (results == null) {
+                Text("Checking this profile…")
+            } else {
+                Text("Package scan · ${java.util.Date(results.time)}", color = muted)
+                results.frameworks.forEach { (app, status) ->
+                    Text("${app.name} · ${frameworkLabel(status)}")
+                    Text(app.id, color = muted)
+                }
+                Text("Package names alone cannot verify the publisher, a running framework or patched apps. Hidden or embedded managers may be missing.")
+            }
             Column(anchor("Modules"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 ModulePanel(log, results?.managers, consent) {
                     moduleCount = it

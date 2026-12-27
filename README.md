@@ -1,6 +1,6 @@
 # VictorRoot
 
-**0.13.0-preview** adds **Block both diagnostics** under Superuser and **Run recovery self-test** under Root installer. The self-test checks a synthetic image, payload differences and ZIP recovery offline in a temporary folder. It cannot verify a phone's recovery path. Unblock each local diagnostic separately after using the joint block. [Device checks](docs/DEVICE-TEST-HANDOFF.md) remain pending.
+**0.14.0-preview** adds **Block both diagnostics** under Superuser and **Run recovery self-test** under Root installer. The self-test checks a synthetic image, payload differences and ZIP recovery offline in a temporary folder. It cannot verify a phone's recovery path. Unblock each local diagnostic separately after using the joint block. [Device checks](docs/DEVICE-TEST-HANDOFF.md) remain pending.
 
 An Android root manager and installer in development, with an offline System Center. The goal is to install and manage a user-selected root implementation on supported hardware. The standard installer prepares images. An experimental ARM64 build also creates Magisk-V test files. VictorRoot inventories manager apps in the current Android profile and displays device, OS, kernel, security patch and ABI details.
 
@@ -41,6 +41,8 @@ A successful result requires exit code zero and only UID 0 in the trimmed output
 **Check client and version** explicitly runs `su -v` with a five-second wait. A manager may prompt. VictorRoot recognizes version suffixes from [Magisk](https://github.com/topjohnwu/Magisk/blob/master/native/src/core/su/su.cpp), [KernelSU](https://github.com/tiann/KernelSU/blob/main/userspace/ksud/src/su.rs), [KernelSU Next](https://github.com/KernelSU-Next/KernelSU-Next/blob/dev/userspace/ksud/src/su.rs) and [APatch](https://github.com/bmax121/APatch/blob/main/apd/src/apd.rs). The panel also shows a numeric client version when recognized. Both KernelSU variants can report the same family. An unavailable or unfamiliar response stays unverified. This does not authenticate the executable, establish root access or authorize module changes.
 
 ## Root evidence
+
+**Framework manager apps** under Root evidence lists Vector and LSPatch package visibility and version in the current profile. Use **Scan again** after changing apps. These checks run without root and stay in memory. Neither package counts as a root provider. A hidden or embedded manager can be missing, and a matching package ID cannot verify the publisher, framework activation or patched apps.
 
 **Root evidence**, below the superuser client panel, keeps six kinds of evidence apart: manager apps, actual privilege, the superuser client's self-report, module folders, Zygisk activity and framework activation. Each row shows its source, the result and the time, or **Unknown** when nothing has been checked. A result turns **Stale** when the set of visible root manager apps changes, because it may describe a different provider. VictorRoot has no Zygisk or framework check yet, so those rows always say Unknown. Results stay in memory only and clear when the app closes or the phone restarts. The panel starts no checks of its own.
 
@@ -272,3 +274,15 @@ Under System Center → Superuser, choose **Limit to one-time approvals** for ei
 In App identity, save an independently verified reference and choose which action requires it. Clear an existing requirement before assigning a different package. Previous shared requirements carry over to both actions when upgrading in place. Changing requirements or failing a check clears both timers. Forgetting a reference leaves linked actions locked. These rules apply only to VictorRoot’s two local diagnostics.
 
 To check persistence, assign different packages, limit one action to single use, restart and check both rows. Forget one reference and verify that only the linked action fails its identity check. Clear that requirement and verify the other remains after restarting.
+
+## Security checks
+
+`.github/workflows/security-scan.yml` scans for committed secrets (gitleaks, full git history) and known-vulnerable dependencies (osv-scanner, plus direct Gradle dependencies) on every pull request, on pushes to `main` and weekly. It is report-only: findings show as warnings and in the run summary, with secret values redacted, and never block a merge.
+
+## 0.14.0 preview · VictorSU rule backups
+
+Victorious <Victorious93@users.noreply.github.com>
+
+In System Center → Superuser, use **Export rules** before a clean install. Save the plain text document outside app storage. It contains diagnostic blocks, one-time limits and required package names. It excludes approvals, certificate references, logs, images and module state. Older builds without this feature cannot export these rules.
+
+On the new installation, choose **Review backup**, check both resulting rows and tap **Apply restrictions**. Import can only add restrictions. Conflicting packages reject the whole import. Applying changes clears both timers. Recheck missing identities independently in App identity before saving references. Import never calls su.

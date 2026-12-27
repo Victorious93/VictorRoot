@@ -25,3 +25,20 @@ sealed interface Status {
 fun inventory(lookup: (String) -> Status) = managers.associateWith {
     try { lookup(it.id) } catch (_: SecurityException) { Status.Restricted }
 }
+
+// Auxiliary apps never participate in root-provider selection or persisted scans.
+internal val frameworkManagers = listOf(
+    Manager("Vector", "org.matrix.vector.manager"),
+    Manager("LSPatch", "org.lsposed.lspatch")
+)
+
+internal fun frameworkInventory(lookup: (String) -> Status) = frameworkManagers.associateWith {
+    try { lookup(it.id) } catch (_: SecurityException) { Status.Restricted }
+}
+
+internal fun frameworkLabel(status: Status): String = when (status) {
+    Status.Unseen -> "Not visible"
+    Status.Restricted -> "Check blocked"
+    is Status.Visible -> status.version?.take(32)?.takeIf { it.matches(Regex("[a-zA-Z0-9._+ -]+")) }
+        ?.let { "Visible · $it" } ?: "Visible"
+}

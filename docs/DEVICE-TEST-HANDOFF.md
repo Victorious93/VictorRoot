@@ -85,7 +85,7 @@ Add one row per test to a new file `docs/DEVICE-RESULTS.md` in a PR:
 
 Use pass only for what was observed. Link screenshots if the connector can attach them. When every row of a tier passes, update the matching "Device validation pending" notes in docs/GUIDE.md in the same PR.
 
-## Combined preview checks · 0.13.0-preview
+## Combined preview checks · 0.14.0-preview
 
 Use the artifact from the integration PR for this section. Record the commit, APK variant and device details with every result. Physical results are pending.
 
