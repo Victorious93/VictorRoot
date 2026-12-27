@@ -276,3 +276,11 @@ To check persistence, assign different packages, limit one action to single use,
 ## Security checks
 
 `.github/workflows/security-scan.yml` scans for committed secrets (gitleaks, full git history) and known-vulnerable dependencies (osv-scanner, plus direct Gradle dependencies) on every pull request, on pushes to `main` and weekly. It is report-only: findings show as warnings and in the run summary, with secret values redacted, and never block a merge.
+
+## 0.14.0 preview · VictorSU rule backups
+
+Victorious <Victorious93@users.noreply.github.com>
+
+In System Center → Superuser, use **Export rules** before a clean install. Save the plain text document outside app storage. It contains diagnostic blocks, one-time limits and required package names. It excludes approvals, certificate references, logs, images and module state. Older builds without this feature cannot export these rules.
+
+On the new installation, choose **Review backup**, check both resulting rows and tap **Apply restrictions**. Import can only add restrictions. Conflicting packages reject the whole import. Applying changes clears both timers. Recheck missing identities independently in App identity before saving references. Import never calls su.
