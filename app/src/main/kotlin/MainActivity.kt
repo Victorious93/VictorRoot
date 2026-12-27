@@ -283,6 +283,7 @@ private fun ModulePanel(log: ActivityLog, managers: Map<Manager, Status>?, conse
         last != null -> {
             Text("Last scan · ${last.rows.size} listed", color = mint)
             if (last.incomplete) Text("Partial list. Some entries were skipped or exceeded the limit.")
+            Text("Vector-V folder · ${last.vectorFolder} · ${java.util.Date(scannedAt)}")
             last.rows.forEach { Text(it) }
             Text("Folder markers do not prove a module loaded. Scan again after changes.", color = muted)
             TextButton(onClick = { snapshot = null; count(null); attempted = false }) { Text("Clear list") }

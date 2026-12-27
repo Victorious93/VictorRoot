@@ -28,12 +28,13 @@ done
 printf 'END\n'
 """
 
-internal data class ModuleList(val rows: List<String>, val incomplete: Boolean)
+internal data class ModuleList(val rows: List<String>, val incomplete: Boolean, val vectorFolder: String = "Unknown")
 
 internal fun parseModules(output: String): ModuleList? {
     val lines = output.removeSuffix("\n").split('\n')
     if (lines.size < 2 || lines.first() != "BEGIN" || lines.last() !in listOf("END", "MORE")) return null
     val rows = mutableListOf<String>()
+    var vectorMarker: String? = null
     var incomplete = lines.last() == "MORE"
     val entry = Regex("(present|disabled|removal):([a-zA-Z0-9_.-]{1,64})")
     for (line in lines.drop(1).dropLast(1)) {
@@ -44,13 +45,20 @@ internal fun parseModules(output: String): ModuleList? {
         val match = entry.matchEntire(line) ?: return null
         val (state, id) = match.destructured
         if (id == "." || id == ".." || rows.size >= 32) return null
+        if (id == "zygisk_vector") {
+            vectorMarker = if (vectorMarker != null) "Conflicting entries" else when (state) {
+                "disabled" -> "Disable marker"
+                "removal" -> "Removal pending"
+                else -> "Present"
+            }
+        }
         rows += id + when (state) {
             "disabled" -> " · Disable marker"
             "removal" -> " · Removal pending"
             else -> " · Present"
         }
     }
-    return ModuleList(rows, incomplete)
+    return ModuleList(rows, incomplete, vectorMarker ?: if (incomplete) "Unknown (partial scan)" else "Not listed")
 }
 
 private fun probe(timeout: Long, limit: Int, start: () -> Process): String? {
