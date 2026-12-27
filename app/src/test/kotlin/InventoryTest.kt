@@ -34,12 +34,25 @@ class InventoryTest {
         assertEquals(Level.ATTENTION, providerFinding(both).level)
     }
 
+    @Test fun frameworkAppsStaySeparateAndFailuresAreIndependent() {
+        val apps = frameworkInventory {
+            if (it == "org.matrix.vector.manager") throw SecurityException()
+            Status.Visible("1.2-beta")
+        }
+        assertEquals(listOf("Check blocked", "Visible · 1.2-beta"), apps.values.map(::frameworkLabel))
+        assertTrue(frameworkManagers.none { it in managers || it.name in rootManagerNames })
+        assertEquals("Not visible", frameworkLabel(Status.Unseen))
+        assertEquals("Visible", frameworkLabel(Status.Visible("1\nActive")))
+        assertEquals("Visible", frameworkLabel(Status.Visible(null)))
+    }
+
     @Test fun manifestQueriesOnlyKnownPackages() {
         val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder()
             .parse(File("src/main/AndroidManifest.xml"))
         val nodes = doc.getElementsByTagName("package")
-        assertEquals(managers.size, nodes.length)
-        assertEquals(managers.map { it.id }.toSet(), (0 until nodes.length).map {
+        val queried = managers + frameworkManagers
+        assertEquals(queried.size, nodes.length)
+        assertEquals(queried.map { it.id }.toSet(), (0 until nodes.length).map {
             nodes.item(it).attributes.getNamedItem("android:name").nodeValue
         }.toSet())
         // The optional catalog is the only network user; no other permission may slip in.
