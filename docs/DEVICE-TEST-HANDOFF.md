@@ -2,7 +2,7 @@
 
 Victorious Framework · for whichever agent or person can drive a real Android phone (for example ChatGPT through a device connector). Written 2026-12-24 by Claude, which has no phone access.
 
-Everything merged up to PR #36 passed CI (unit tests and debug APK, plus the Magisk-V preview job). **None of it has run on a phone.** This file says what to test first, how to record it, and what must never be done during testing.
+Everything merged up to PR #45 passed CI (unit tests and debug APK, plus the Magisk-V preview job). **None of it has run on a phone.** This file says what to test first, how to record it, and what must never be done during testing.
 
 ## Ground rules
 
@@ -37,6 +37,8 @@ Work down the list. Stop a tier if something earlier in it fails badly, and reco
 | 1.5 | Checkpoints | GUIDE "Checkpoint export and import" steps 2 to 4 need a saved checkpoint, so on an unrooted phone only check that import of an edited file is rejected. |
 | 1.6 | Activity log | Device test checklist item 15. |
 | 1.7 | Catalog, offline paths | GUIDE "Module catalog" steps 1 and 5. |
+| 1.8 | Image review (PRs #38, #40, #43, #45) | In Root installer, inspect a trusted unmodified boot image. Run **Compare all three methods**, **Check backup against this image** with a matching, a different valid and a corrupt backup, and **Compare with boot from ROM** with the full OTA. Then follow docs/MODIFICATION-ROADMAP.md "Root and recovery checks", "Image kernel diagnostics" and "Image review lifetime". Nothing should request root or write a partition. |
+| 1.9 | FolkPatch (PR #39) | With FolkPatch installed, confirm the manager list shows FolkPatch, not APatch. |
 
 ### Tier 2 · rooted spare phone, read-only
 
@@ -47,12 +49,15 @@ Work down the list. Stop a tier if something earlier in it fails badly, and reco
 | 2.3 | Readiness and evidence | GUIDE "Readiness check" steps 2 and 3, "Root evidence" steps 2 to 4. |
 | 2.4 | Checkpoint round trip | GUIDE "Checkpoint export and import" steps 1 to 4. |
 | 2.5 | Local approvals | GUIDE sections 0.8.0 approval scope, 0.9.0, 0.11.0 and 0.12.0. |
+| 2.6 | Manager change (PRs #41, #44) | Run the root, client and module checks, then update or reinstall the manager app and tap Scan again. Earlier results should turn stale and stay stale after going back, pending prompts should close, both timers should reset, and saved blocks should stay. README "Manager changes and local approvals". |
+| 2.7 | Checkpoint import review (PR #42) | Import a checkpoint file and confirm its contents and the warning about pushing out the oldest saved checkpoint show before anything is saved. |
 
 ### Tier 3 · rooted spare phone, one reversible change
 
 | # | Area | Steps |
 |---|---|---|
 | 3.1 | Module marker change | Device test checklist items 16 and 17 with a disposable test module only. |
+| 3.2 | Change drafted from a checkpoint (PR #42) | With a disposable test module, build a disable draft from a checkpoint. Confirm it needs a fresh module scan first and still asks for plan confirmation and execution approval separately. |
 
 ### Tier 4 · catalog online
 
@@ -68,7 +73,7 @@ openssl dgst -sha256 -sign test-key.pem -out index.json.sig signed-input
 
 Upload `index.json` and `index.json.sig` next to each other, point VictorRoot at the `index.json` address, then run GUIDE "Module catalog" steps 2 to 4 and the compare-with-a-local-ZIP step. Delete the throwaway key afterwards and never commit it.
 
-Not in scope here: Root installer image import, OTA import, Magisk-V preview and Extensions. They have their own GUIDE sections and should be a separate pass.
+Not in scope here: Magisk-V preview output and Extensions. They have their own GUIDE sections and should be a separate pass.
 
 ## How to report
 
@@ -91,3 +96,7 @@ Use the artifact from the integration PR for this section. Record the commit, AP
 ### Rootless block and restart test
 
 Use a disposable install. Block both diagnostics, close Superuser and verify the UID button is disabled. Force-stop and reopen. Unblock only Check root access. Verify the module row remains blocked and the UID check prompts again. Choose Deny and confirm VictorRoot reports that it sent no command. The CI navigation test covers this sequence.
+
+### Synthetic recovery test
+
+Choose Root installer → Run recovery self-test on a rootless device. Verify the pass result and repeat with a private copy selected. Its review must remain unchanged. Never treat this as a physical boot or partition restore test.

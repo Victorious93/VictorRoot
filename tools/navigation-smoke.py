@@ -92,6 +92,9 @@ def main():
     tap("Close")
     tap("Root installer")
     find("Root method")
+    tap("Run recovery self-test")
+    find("Recovery self-test passed")
+    screenshot("recovery-self-test")
     for name, expected in [
         ("KernelSU", "KernelSU-V · Loadable module"),
         ("APatch", "APatch configuration"),

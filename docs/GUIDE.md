@@ -332,3 +332,7 @@ No new install engine or partition writes are included. Follow the [device test 
 ### Block both diagnostics
 
 In System Center → Superuser, **Block both diagnostics** clears both local timers and pending approvals and saves both blocks together. Unblock the UID check and module scan independently. Each returns to asking, with existing one-time limits and identity rules preserved. This does not interrupt a running operation or change another app’s root grants.
+
+### Recovery self-test
+
+Choose **Run recovery self-test** in Root installer. VictorRoot generates a temporary synthetic image, checks its embedded kernel data, compares sample payload changes, verifies a backup against matching and different images and restores it to an isolated directory. No user files, root grants or partition access are required. A passing result covers local file handling only.

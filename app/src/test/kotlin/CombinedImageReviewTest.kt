@@ -10,6 +10,15 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
 class CombinedImageReviewTest {
+    @Test fun repeatableAndIsolated(@TempDir dir: File) {
+        val existing = File(dir, "keep.img").apply { writeText("untouched") }
+        repeat(2) {
+            recoverySelfTest(dir)
+            assertEquals(listOf(existing), dir.listFiles()!!.toList())
+            assertEquals("untouched", existing.readText())
+        }
+    }
+
     private fun gzip(input: ByteArray) = ByteArrayOutputStream().also { output ->
         GZIPOutputStream(output).use { it.write(input) }
     }.toByteArray()
