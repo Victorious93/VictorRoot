@@ -70,6 +70,8 @@ This is the only feature that uses the network, and only after a tap. Cleartext 
 
 ## Inspect module folders
 
+The optional module scan highlights the exact `zygisk_vector` folder used by Vector-V. A disable marker or pending removal is shown separately. A partial scan can miss the folder. This check cannot verify the module publisher, Zygisk activity or runtime activation.
+
 **Scan modules with root** makes a separate, optional superuser request. Choose a one-time grant where supported. The fixed scan checks UID 0, reads up to 32 non-hidden directory entries under `/data/adb/modules` and checks for `disable` and `remove` files. It skips symbolic links and does not run module scripts. The list cannot confirm which manager provided access or which modules loaded. A failed scan leaves access unverified.
 
 Unsaved results stay on the current screen until cleared, rescanned or the activity is recreated. Returning to the app never repeats a privileged scan.

@@ -192,6 +192,10 @@ VictorPolicy.kt consumes each in-memory request at most once and scopes timed ap
 
 Check denial, Back dismissal, rotation, tab changes and independent expiry on a test phone. Verify no root prompt after denial, no automatic rerun on resume, and independent confirmations for marker changes. Unit tests cover replay, competing responses, timeout, expiry and revocation. Device validation remains pending.
 
+## Vector folder evidence
+
+The optional module scan highlights the exact `zygisk_vector` folder used by Vector-V. A disable marker or pending removal is shown separately. A partial scan can miss the folder. This check cannot verify the module publisher, Zygisk activity or runtime activation.
+
 ## 0.8.0 · Toolbox and module inventory
 
 Toolbox.kt and ToolboxPanel.kt inspect the app environment on an IO worker. ModuleArchive.kt and ArchivePanel.kt review a local ZIP. For device QA, open Toolbox without root, expand Toybox, filter unseen commands and rescan. Inspect a module ZIP with over 20 files, page forward, then narrow the filter and confirm the page resets. Check that no root or network request occurs. Compare with the [roadmap](TOOLBOX-ROADMAP.md).
