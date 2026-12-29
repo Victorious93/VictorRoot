@@ -38,6 +38,7 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
     var backupResult by remember { mutableStateOf<String?>(null) }
     var candidate by remember { mutableStateOf<StockImage?>(null) }
     var removing by remember { mutableStateOf<String?>(null) }
+    var selfTest by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     val dir = remember { File(context.noBackupFilesDir, "installer") }
@@ -358,6 +359,27 @@ internal fun Installer(initialMethod: RootMethod = RootMethod.MAGISK) {
         Text(if (nordTarget(Build.MODEL, Build.DEVICE)) "Original Nord identifiers detected. ROM and build match remain unverified."
             else "This phone does not report the expected original Nord identifiers. Check the target manually.")
         Text("First target · OnePlus Nord 5G (avicii), Project Infinity X. Use the unmodified image from the exact installed ROM build. Keep a separate off-device recovery copy.")
+        OutlinedButton(enabled = !busy, onClick = {
+            busy = true
+            selfTest = "Checking sample files…"
+            work = scope.launch {
+                try {
+                    runInterruptible(Dispatchers.IO) { recoverySelfTest(context.cacheDir) }
+                    selfTest = "Recovery self-test passed"
+                } catch (e: CancellationException) {
+                    selfTest = "Recovery self-test canceled"
+                    throw e
+                } catch (_: IOException) {
+                    selfTest = "Temporary file check failed. Check free space and retry."
+                } catch (_: RuntimeException) {
+                    selfTest = "Sample image verification failed."
+                } finally {
+                    busy = false
+                }
+            }
+        }) { Text("Run recovery self-test") }
+        if (selfTest.isNotEmpty()) Text(selfTest)
+        Text("Sample image and ZIP only. This does not test phone recovery.")
         Text("Root method", style = MaterialTheme.typography.titleLarge)
         RootMethod.entries.forEach { method ->
             FilterChip(enabled = !busy, selected = method == route, onClick = { if (route != method) configResult = null; chooseMethod(method) }, label = { Text(method.label) })

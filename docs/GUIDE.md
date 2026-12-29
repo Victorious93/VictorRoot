@@ -337,6 +337,26 @@ On the new installation, choose **Review backup**, check both resulting rows and
 
 Fleet Guide handoff for Victorious · Test a blocked UID check and a single-use module scan. Export, review on a fresh installation and dismiss first. Confirm nothing changed. Review again, apply, restart and verify both rules. Check that a conflicting package blocks the import and an absent reference still cancels a diagnostic.
 
+## 0.14.0-preview · Combined diagnostics and image review
+
+This preview combines #43, #44 and #45. On a selected boot image, the installer reads raw, gzip, XZ and framed LZ4 kernel data. APatch displays embedded settings separately from the manually selected configuration. KernelSU distinguishes exact release differences and accepts a SHA-256 reference for the uncompressed module.
+
+Exporting or comparing the same image preserves earlier checks. A fresh import or restore starts a separate review, even for identical bytes. Close image review keeps private files intact. Manager changes invalidate pending local approvals and timers for both diagnostics. Saved restrictions stay in place.
+
+No new install engine or partition writes are included. Follow the [device test handoff](DEVICE-TEST-HANDOFF.md) before drawing conclusions about a physical phone.
+
+### Block both diagnostics
+
+In System Center → Superuser, **Block both diagnostics** clears both local timers and pending approvals and saves both blocks together. Unblock the UID check and module scan independently. Each returns to asking, with existing one-time limits and identity rules preserved. This does not interrupt a running operation or change another app’s root grants.
+
+### Recovery self-test
+
+Choose **Run recovery self-test** in Root installer. VictorRoot generates a temporary synthetic image, checks its embedded kernel data, compares sample payload changes, verifies a backup against matching and different images and restores it to an isolated directory. No user files, root grants or partition access are required. A passing result covers local file handling only.
+
+### Verify a rules backup
+
+Choose **Export rules** under Superuser and save a new copy. Wait for **Saved and verified the exported rules.** VictorRoot closes and reopens the document to check its exact contents. If the provider cannot read it back or the contents differ, keep your previous copy and try another location. This check covers the saved snapshot only. Review the rules again before importing.
+
 ## 0.15.0 preview · Check a download before local signing
 
 Victorious <Victorious93@users.noreply.github.com>

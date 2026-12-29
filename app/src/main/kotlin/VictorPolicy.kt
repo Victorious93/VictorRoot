@@ -35,6 +35,12 @@ internal class VictorPolicy(private val clock: () -> Long) {
 
     @Synchronized fun isBlocked(action: LocalAction) = action in blocks
 
+    @Synchronized fun blockAll() {
+        pending = null
+        starts.clear()
+        blocks.addAll(LocalAction.entries)
+    }
+
     @Synchronized fun setBlocked(action: LocalAction, blocked: Boolean) {
         revoke(action)
         if (blocked) blocks.add(action) else blocks.remove(action)

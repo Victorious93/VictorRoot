@@ -12,14 +12,26 @@ internal data class DiagnosticRules(
         "${it.name}|${it in blocks}|${it in single}|${packages[it].orEmpty()}"
     }
 
+    fun exportVerified(write: () -> java.io.OutputStream, reopen: () -> InputStream) {
+        val expected = encode().toByteArray()
+        require(expected.size <= MAX_BYTES)
+        write().use { it.write(expected) }
+        reopen().buffered().use { input ->
+            for (byte in expected) require(input.read() == (byte.toInt() and 255))
+            require(input.read() == -1)
+        }
+    }
+
     fun merge(other: DiagnosticRules): DiagnosticRules {
         require(packages.all { (action, pkg) -> other.packages[action]?.let { it == pkg } ?: true })
         return DiagnosticRules(blocks + other.blocks, single + other.single, packages + other.packages)
     }
 
     companion object {
+        private const val MAX_BYTES = 2048
+
         fun read(input: InputStream, known: Set<String>): DiagnosticRules {
-            val bytes = ByteArray(2049)
+            val bytes = ByteArray(MAX_BYTES + 1)
             var size = 0
             while (size < bytes.size) {
                 val count = input.read(bytes, size, bytes.size - size)
