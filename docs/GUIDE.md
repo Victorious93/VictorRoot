@@ -192,6 +192,10 @@ VictorPolicy.kt consumes each in-memory request at most once and scopes timed ap
 
 Check denial, Back dismissal, rotation, tab changes and independent expiry on a test phone. Verify no root prompt after denial, no automatic rerun on resume, and independent confirmations for marker changes. Unit tests cover replay, competing responses, timeout, expiry and revocation. Device validation remains pending.
 
+## Vector folder evidence
+
+The optional module scan highlights the exact `zygisk_vector` folder used by Vector-V. A disable marker or pending removal is shown separately. A partial scan can miss the folder. This check cannot verify the module publisher, Zygisk activity or runtime activation.
+
 ## 0.8.0 · Toolbox and module inventory
 
 Toolbox.kt and ToolboxPanel.kt inspect the app environment on an IO worker. ModuleArchive.kt and ArchivePanel.kt review a local ZIP. For device QA, open Toolbox without root, expand Toybox, filter unseen commands and rescan. Inspect a module ZIP with over 20 files, page forward, then narrow the filter and confirm the page resets. Check that no root or network request occurs. Compare with the [roadmap](TOOLBOX-ROADMAP.md).
@@ -352,3 +356,13 @@ Choose **Run recovery self-test** in Root installer. VictorRoot generates a temp
 ### Verify a rules backup
 
 Choose **Export rules** under Superuser and save a new copy. Wait for **Saved and verified the exported rules.** VictorRoot closes and reopens the document to check its exact contents. If the provider cannot read it back or the contents differ, keep your previous copy and try another location. This check covers the saved snapshot only. Review the rules again before importing.
+
+## 0.15.0 preview · Check a download before local signing
+
+Victorious <Victorious93@users.noreply.github.com>
+
+Under System Center → Superuser → Check downloaded APK, select the APK and paste the 64-character file SHA-256 from a trusted source. Compare the exact APK before re-signing it. The certificate fingerprint identifies the signer and differs from the file checksum. A matching file hash alone cannot establish who published it or guarantee an in-place update.
+
+On Ubuntu the existing helper also accepts an optional third argument. Use `bash tools/sign-test-apk.sh input.apk output.apk "$EXPECTED_SHA256"` with the independently obtained checksum. A mismatch stops signing. Re-signing changes the file digest. Keep using your original private test key for subsequent builds.
+
+Fleet Guide handoff · Verify a published digest, change one digit, try a truncated value and cancel the next picker. Confirm there is no stale match. Compare a second file with the original expected value. Check that the Ubuntu helper creates no output on mismatch. This review never installs or requests root.

@@ -159,6 +159,8 @@ internal fun IdentityPanel(required: Map<LocalAction, String>, change: (Map<Loca
 @Composable
 private fun UpdatePanel(context: Context) {
     val scope = rememberCoroutineScope()
+    var expected by remember { mutableStateOf("") }
+    var actual by remember { mutableStateOf("") }
     var report by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -166,17 +168,19 @@ private fun UpdatePanel(context: Context) {
             busy = true
             scope.launch {
                 try {
-                    report = runInterruptible(Dispatchers.IO) {
+                    val result = runInterruptible(Dispatchers.IO) {
                         val installed = requireNotNull(lookup(context, context.packageName)).apk
-                        val archive = context.contentResolver.openInputStream(uri)?.use { stream ->
-                            withTemporaryApk(context.cacheDir, stream) { temp ->
+                        val (archive, digest) = context.contentResolver.openInputStream(uri)?.use { stream ->
+                            inspectApkBytes(context.cacheDir, stream) { temp ->
                                 requireNotNull(context.packageManager.getPackageArchiveInfo(temp.path, signingFlags)).identity()
                             }
                         } ?: throw IOException()
-                        compareUpdate(installed, archive).label +
+                        (compareUpdate(installed, archive).label +
                             "\nVersion codes · ${installed.version} → ${archive.version}" +
-                            "\nFile signer SHA-256\n" + archive.signers.sorted().joinToString("\n")
+                            "\nFile signer SHA-256\n" + archive.signers.sorted().joinToString("\n")) to digest
                     }
+                    report = result.first
+                    actual = result.second
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: IOException) {
@@ -191,7 +195,19 @@ private fun UpdatePanel(context: Context) {
     Text("Compare a downloaded APK with this installed VictorRoot. No installation or root request. Back up private files before uninstalling.")
     OutlinedButton(enabled = !busy, onClick = {
         report = ""
+        actual = ""
         picker.launch(arrayOf("*/*"))
     }) { Text(if (busy) "Comparing…" else "Check downloaded APK") }
+    if (actual.isNotEmpty()) {
+        SelectionContainer { Text("APK file SHA-256\n$actual") }
+        OutlinedTextField(
+            value = expected,
+            onValueChange = { expected = if (it.length <= 256) it else "" },
+            label = { Text("Expected file SHA-256 (optional)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(apkDigestStatus(expected, actual))
+    }
     if (report.isNotEmpty()) SelectionContainer { Text(report) }
 }

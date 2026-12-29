@@ -22,7 +22,7 @@ if [[ ${1:-} == init && $# == 1 ]]; then
     printf 'Back up %s and %s privately. Keep your password separately.\n' "$key" "$pin"
     exit 0
 fi
-[[ $# == 2 ]] || die "Usage: bash tools/sign-test-apk.sh init | INPUT.apk OUTPUT.apk"
+[[ $# == 2 || $# == 3 ]] || die "Usage: bash tools/sign-test-apk.sh init | INPUT.apk OUTPUT.apk [EXPECTED_SHA256]"
 [[ -s "$key" && -s "$pin" ]] || die "Initialize once or restore your previous key and pin."
 [[ -f "$1" && ! -e "$2" && ! -L "$2" ]] || die "Supply a readable APK and an unused destination."
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
@@ -31,6 +31,11 @@ tools="$sdk/build-tools/37.0.0"
 work=$(mktemp -d -- "$(dirname -- "$2")/.victorroot.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 cp -- "$1" "$work/input.apk"
+if [[ $# == 3 ]]; then
+    [[ "$3" =~ ^[0-9a-fA-F]{64}$ ]] || die "Expected a 64-character APK SHA-256."
+    digest=$(sha256sum < "$work/input.apk" | cut -d ' ' -f 1)
+    [[ "$digest" == "${3,,}" ]] || die "APK checksum mismatch. Signing canceled."
+fi
 "$tools/apksigner" verify "$work/input.apk"
 "$tools/aapt" dump badging "$work/input.apk" > "$work/info"
 grep -q "^package: name='com\.victorious\.victorroot' " "$work/info" || die "Unexpected package."

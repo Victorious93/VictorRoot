@@ -79,3 +79,20 @@ internal fun <T> withTemporaryApk(dir: File, input: InputStream, inspect: (File)
 internal fun matchesReference(pkg: String, saved: String?, current: InstalledIdentity?): Boolean =
     current != null && !current.shared && current.apk.pkg == pkg &&
         compareIdentity(current, saved) == IdentityState.SAME
+
+// Digest the same bounded stream that is copied for PackageManager.
+internal fun <T> inspectApkBytes(dir: File, input: InputStream, inspect: (File) -> T): Pair<T, String> {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val result = withTemporaryApk(dir, java.security.DigestInputStream(input, digest), inspect)
+    return result to digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+internal fun apkDigestStatus(expected: String, actual: String): String {
+    val value = expected.trim()
+    return when {
+        value.isEmpty() -> "No expected file checksum supplied."
+        !value.matches(Regex("[a-fA-F0-9]{64}")) -> "Enter exactly 64 hexadecimal characters."
+        !value.equals(actual, ignoreCase = true) -> "File checksum mismatch. Do not install or sign this file."
+        else -> "File checksum matches. Verify the source and signing certificate separately."
+    }
+}

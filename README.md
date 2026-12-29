@@ -72,6 +72,8 @@ This is the only feature that uses the network, and only after a tap. Cleartext 
 
 ## Inspect module folders
 
+The optional module scan highlights the exact `zygisk_vector` folder used by Vector-V. A disable marker or pending removal is shown separately. A partial scan can miss the folder. This check cannot verify the module publisher, Zygisk activity or runtime activation.
+
 **Scan modules with root** makes a separate, optional superuser request. Choose a one-time grant where supported. The fixed scan checks UID 0, reads up to 32 non-hidden directory entries under `/data/adb/modules` and checks for `disable` and `remove` files. It skips symbolic links and does not run module scripts. The list cannot confirm which manager provided access or which modules loaded. A failed scan leaves access unverified.
 
 Unsaved results stay on the current screen until cleared, rescanned or the activity is recreated. Returning to the app never repeats a privileged scan.
@@ -286,3 +288,11 @@ Victorious <Victorious93@users.noreply.github.com>
 In System Center → Superuser, use **Export rules** before a clean install. Save the plain text document outside app storage. It contains diagnostic blocks, one-time limits and required package names. It excludes approvals, certificate references, logs, images and module state. Older builds without this feature cannot export these rules.
 
 On the new installation, choose **Review backup**, check both resulting rows and tap **Apply restrictions**. Import can only add restrictions. Conflicting packages reject the whole import. Applying changes clears both timers. Recheck missing identities independently in App identity before saving references. Import never calls su.
+
+## 0.15.0 preview · Check a download before local signing
+
+Victorious <Victorious93@users.noreply.github.com>
+
+Under System Center → Superuser → Check downloaded APK, select the APK and paste the 64-character file SHA-256 from a trusted source. Compare the exact APK before re-signing it. The certificate fingerprint identifies the signer and differs from the file checksum. A matching file hash alone cannot establish who published it or guarantee an in-place update.
+
+On Ubuntu the existing helper also accepts an optional third argument. Use `bash tools/sign-test-apk.sh input.apk output.apk "$EXPECTED_SHA256"` with the independently obtained checksum. A mismatch stops signing. Re-signing changes the file digest. Keep using your original private test key for subsequent builds.
