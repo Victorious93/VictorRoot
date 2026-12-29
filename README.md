@@ -1,6 +1,6 @@
 # VictorRoot
 
-**0.14.0-preview** adds **Block both diagnostics** under Superuser and **Run recovery self-test** under Root installer. The self-test checks a synthetic image, payload differences and ZIP recovery offline in a temporary folder. It cannot verify a phone's recovery path. Unblock each local diagnostic separately after using the joint block. [Device checks](docs/DEVICE-TEST-HANDOFF.md) remain pending.
+**0.14.0-preview** reopens exported diagnostic rules and compares every byte before reporting success. It adds **Block both diagnostics** under Superuser and **Run recovery self-test** under Root installer. The self-test checks a synthetic image, payload differences and ZIP recovery offline in a temporary folder. It cannot verify a phone's recovery path. Unblock each local diagnostic separately after using the joint block. [Device checks](docs/DEVICE-TEST-HANDOFF.md) remain pending.
 
 An Android root manager and installer in development, with an offline System Center. The goal is to install and manage a user-selected root implementation on supported hardware. The standard installer prepares images. An experimental ARM64 build also creates Magisk-V test files. VictorRoot inventories manager apps in the current Android profile and displays device, OS, kernel, security patch and ABI details.
 

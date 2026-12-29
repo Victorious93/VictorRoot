@@ -28,6 +28,33 @@ class RuleTransferTest {
         }
     }
 
+    @Test fun verifiedBackupPreservesBothBlocksAndOneTimeLimits() {
+        val both = rules.copy(blocks = setOf(uid, scan))
+        var closed = false
+        val file = object : java.io.ByteArrayOutputStream() {
+            override fun close() { super.close(); closed = true }
+        }
+        both.exportVerified({ file }, {
+            assertTrue(closed)
+            file.toByteArray().inputStream()
+        })
+        val restored = parse(file.toString("UTF-8"))
+        assertEquals(both, restored)
+        assertEquals(both, restored.merge(rules))
+    }
+
+    @Test fun verificationRejectsIncompleteAlteredOrExtendedDocuments() {
+        val original = rules.encode()
+        for (bad in listOf("", original.dropLast(1), original.replace("app.one", "app.two"), original + "x")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                rules.exportVerified({ java.io.ByteArrayOutputStream() }, { bad.byteInputStream() })
+            }
+        }
+        assertThrows(java.io.IOException::class.java) {
+            rules.exportVerified({ java.io.ByteArrayOutputStream() }, { throw java.io.IOException() })
+        }
+    }
+
     @Test fun rejectsBadInput() {
         val text = rules.encode()
         for (bad in listOf(text.replace("true", "1"), text.replace("MODULES", "UID"),

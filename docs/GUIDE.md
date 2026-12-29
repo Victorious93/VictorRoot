@@ -348,3 +348,7 @@ In System Center → Superuser, **Block both diagnostics** clears both local tim
 ### Recovery self-test
 
 Choose **Run recovery self-test** in Root installer. VictorRoot generates a temporary synthetic image, checks its embedded kernel data, compares sample payload changes, verifies a backup against matching and different images and restores it to an isolated directory. No user files, root grants or partition access are required. A passing result covers local file handling only.
+
+### Verify a rules backup
+
+Choose **Export rules** under Superuser and save a new copy. Wait for **Saved and verified the exported rules.** VictorRoot closes and reopens the document to check its exact contents. If the provider cannot read it back or the contents differ, keep your previous copy and try another location. This check covers the saved snapshot only. Review the rules again before importing.

@@ -31,11 +31,21 @@ internal fun RuleTransfer(current: DiagnosticRules, self: String, applyRules: (D
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri != null) transfer {
-            val bytes = current.encode().toByteArray()
-            withContext(Dispatchers.IO) {
-                requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+            val snapshot = current
+            try {
+                require(uri.scheme == "content")
+                withContext(Dispatchers.IO) {
+                    snapshot.exportVerified(
+                        { requireNotNull(resolver.openOutputStream(uri, "wt")) },
+                        { requireNotNull(resolver.openInputStream(uri)) }
+                    )
+                }
+                "Saved and verified the exported rules."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                "Could not verify the backup. Keep your previous copy and export again to another location."
             }
-            "Restrictions exported."
         }
     }
     val load = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
