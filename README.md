@@ -4,6 +4,10 @@
 
 An Android root manager and installer in development, with an offline System Center. The goal is to install and manage a user-selected root implementation on supported hardware. The standard installer prepares images. An experimental ARM64 build also creates Magisk-V test files. VictorRoot inventories manager apps in the current Android profile and displays device, OS, kernel, security patch and ABI details.
 
+## Deep checks (root)
+
+Under System Center → Health, **Run deep checks** runs one fixed, read-only root scan. It reports the verified boot state (green, yellow, orange or red), whether dm-verity is enforcing, any system partition mounted writable, setuid files in `/system`, `/vendor`, `/product` and `/system_ext` (first 50), `su` copies in system paths, root scripts in `/data/adb/post-fs-data.d`, `service.d` and `boot-completed.d`, and the hosts file's line count. It changes nothing. File names with unusual characters are counted and not shown. Results stay in memory. An orange state or a root manager's `su` is expected on a rooted phone; the card says what each finding means. Not yet run on a phone.
+
 ## Firewall (root)
 
 The **Firewall** tab blocks the internet for the apps you tick. Tap **Load apps**: VictorRoot asks root for `cmd package list packages -3 -U`, so it needs no see-all-apps permission and lists package names with their UIDs. Tick apps, then **Apply**. VictorRoot puts one DROP rule per app UID in its own chain, `victorroot_fw`, hooked at the top of OUTPUT in both iptables and ip6tables. **Remove all rules** takes the hook and the chain away. **Check rules** shows what is active now. Each step runs only on a tap and goes through your root manager's prompt. Only fixed command text and checked app UIDs (10000 to 19999 in each user) are ever passed to `su`.

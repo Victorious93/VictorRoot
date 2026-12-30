@@ -51,6 +51,7 @@ Work down the list. Stop a tier if something earlier in it fails badly, and reco
 | 2.5 | Local approvals | GUIDE sections 0.8.0 approval scope, 0.9.0, 0.11.0 and 0.12.0. |
 | 2.6 | Manager change (PRs #41, #44) | Run the root, client and module checks, then update or reinstall the manager app and tap Scan again. Earlier results should turn stale and stay stale after going back, pending prompts should close, both timers should reset, and saved blocks should stay. README "Manager changes and local approvals". |
 | 2.7 | Checkpoint import review (PR #42) | Import a checkpoint file and confirm its contents and the warning about pushing out the oldest saved checkpoint show before anything is saved. |
+| 2.8 | Deep checks | System Center → Run deep checks (one-time grant). Record each finding. On a rooted phone expect Verified boot orange and an su line from the manager. Confirm nothing changed afterwards (Scan again shows the same health). |
 
 ### Tier 3 · rooted spare phone, one reversible change
 
