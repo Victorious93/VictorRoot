@@ -4,6 +4,12 @@
 
 An Android root manager and installer in development, with an offline System Center. The goal is to install and manage a user-selected root implementation on supported hardware. The standard installer prepares images. An experimental ARM64 build also creates Magisk-V test files. VictorRoot inventories manager apps in the current Android profile and displays device, OS, kernel, security patch and ABI details.
 
+## Firewall (root)
+
+The **Firewall** tab blocks the internet for the apps you tick. Tap **Load apps**: VictorRoot asks root for `cmd package list packages -3 -U`, so it needs no see-all-apps permission and lists package names with their UIDs. Tick apps, then **Apply**. VictorRoot puts one DROP rule per app UID in its own chain, `victorroot_fw`, hooked at the top of OUTPUT in both iptables and ip6tables. **Remove all rules** takes the hook and the chain away. **Check rules** shows what is active now. Each step runs only on a tap and goes through your root manager's prompt. Only fixed command text and checked app UIDs (10000 to 19999 in each user) are ever passed to `su`.
+
+Rules live in the kernel, so a restart clears them. Your ticks stay saved, so tap Load apps and Apply again after a restart. Blocked apps can still look up names through Android's DNS service but cannot connect. Android's own network rules may change on some ROMs; check the result with Check rules. Not yet run on a phone.
+
 ## Root installer · preparation
 
 The initial test target is the original OnePlus Nord 5G (avicii, AC2001 or AC2003) running Project Infinity X. Compare the displayed build and kernel with the ROM release. Use the unmodified image from the identical build. Keep the original elsewhere before considering installation. Unlocking can erase user data.
