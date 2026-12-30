@@ -58,6 +58,7 @@ Work down the list. Stop a tier if something earlier in it fails badly, and reco
 |---|---|---|
 | 3.1 | Module marker change | Device test checklist items 16 and 17 with a disposable test module only. |
 | 3.2 | Change drafted from a checkpoint (PR #42) | With a disposable test module, build a disable draft from a checkpoint. Confirm it needs a fresh module scan first and still asks for plan confirmation and execution approval separately. |
+| 3.3 | Firewall | Firewall → Load apps (one-time grant). Tick one test app, Apply, Check rules: it shows "Blocking 1 app" and that app can't load a page over Wi-Fi or mobile data, while others can. Remove all rules, Check rules: "No VictorRoot firewall rules are active." Restart and confirm no rule is left. Record whether ip6tables exists on the ROM. |
 
 ### Tier 4 · catalog online
 
